@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>SPIDER HUB | VANZZ NEW ERA</title>
+    <title>SPIDER HUB FINAL APK BY VANZ</title>
     <meta name="theme-color" content="#E62429">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -217,27 +217,59 @@
             animation: pulseSpider 2s infinite ease-in-out;
         }
 
-        .comic-loader-wrap {
-            width: 100%;
-            height: 28px;
-            background: #FFFFFF;
-            border: 4px solid var(--dark-black);
-            margin: 20px 0;
-            padding: 2px;
-            position: relative;
+        @keyframes scanPulse {
+            0%, 100% { transform: scale(1); box-shadow: 4px 4px 0px var(--spider-red); }
+            50% { transform: scale(1.04); box-shadow: 6px 6px 0px var(--yellow-accent); }
         }
 
-        .comic-loader-bar {
+        .biometric-pad {
+            width: 100%;
+            background: #1A1A1E;
+            border: 4px solid var(--yellow-accent);
+            box-shadow: 5px 5px 0px var(--spider-red);
+            padding: 16px;
+            margin: 16px 0;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+            animation: scanPulse 1.8s infinite ease-in-out;
+            transition: transform 0.1s ease, background 0.15s ease;
+        }
+
+        .biometric-pad:active,
+        .biometric-pad.scanning {
+            transform: scale(0.98);
+            background: #261417;
+            border-color: #4ADE80;
+        }
+
+        .biometric-icon {
+            font-size: 46px;
+            line-height: 1.1;
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .biometric-meter-wrap {
+            width: 100%;
+            height: 16px;
+            background: #101010;
+            border: 3px solid #FFFFFF;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .biometric-meter-fill {
             height: 100%;
             width: 0%;
             background: repeating-linear-gradient(
                 -45deg,
                 var(--yellow-accent),
-                var(--yellow-accent) 10px,
-                var(--spider-blue) 10px,
-                var(--spider-blue) 20px
+                var(--yellow-accent) 8px,
+                var(--spider-red) 8px,
+                var(--spider-red) 16px
             );
-            transition: width 0.1s linear;
+            transition: width 0.12s linear;
         }
 
         .app-header {
@@ -674,15 +706,21 @@
                 WELCOME TO SPIDER HUB
             </p>
 
-            <div class="comic-loader-wrap">
-                <div id="splash-bar" class="comic-loader-bar"></div>
+            <div id="biometric-pad" class="biometric-pad" role="button" tabindex="0" onclick="triggerBiometricUnlock()" onkeypress="if(event.key==='Enter'||event.key===' ') triggerBiometricUnlock()">
+                <span id="biometric-icon" class="biometric-icon">🫆</span>
+                <div id="biometric-title" style="font-weight: 700; font-size: 14px; color: var(--yellow-accent); letter-spacing: 0.5px;">
+                    SPIDER BIOMETRIC SCAN (<span id="biometric-percent">0%</span>)
+                </div>
+                <div id="splash-status" class="mono-font" style="font-size: 11px; color: #FFFFFF; margin-top: 4px;">
+                    TERKUNCI • TAP UNTUK SCAN SAMPAI 100%
+                </div>
+                <div class="biometric-meter-wrap">
+                    <div id="biometric-meter-fill" class="biometric-meter-fill"></div>
+                </div>
             </div>
-            <p id="splash-status" class="mono-font" style="font-size: 12px; margin-bottom: 18px;">
-                INITIALIZING WEB-SHOOTERS... 0%
-            </p>
 
-            <button id="start-now-btn" class="brutal-btn btn-yellow" style="width: 100%; font-size: 20px; padding: 14px; display: none;" onclick="enterHub()">
-                ⚡ START NOW ⚡
+            <button id="start-now-btn" class="brutal-btn btn-yellow" style="width: 100%; font-size: 20px; padding: 14px;" onclick="enterHub()">
+                🔒 TERKUNCI (0%) — BELUM 100%
             </button>
         </div>
     </div>
@@ -966,13 +1004,16 @@
         }
 
         const STORAGE_KEY = 'spider_hub_final_state_v1';
+        const DEFAULT_DEEPSEEK_API_URL = 'https://api.nexadev.my.id/ai/deepsek';
+        let activeIntervals = [];
+        let activeStream = null;
         let appState = {
             username: 'PETER PARKER',
             darkMode: false,
             favorites: ['ai-assistant', 'calculator', 'notes'],
             history: [],
             openedCount: 0,
-            geminiApiKey: '',
+            deepseekApiUrl: DEFAULT_DEEPSEEK_API_URL,
             aiUseSearch: true,
             aiHistory: [],
             notes: [{ id: 1, title: 'Misi Patroli Queens', content: 'Cek cairan web-shooter sebelum jam 8 malam.', date: '15/12/2026' }],
@@ -982,12 +1023,15 @@
             ],
             events: { '2026-12-16': 'Rilis Final SPIDER HUB 50 Tools!' },
             files: [],
-            downloaderBackendUrl: ''
+            downloaderBackendUrl: '',
+            socialDownloads: []
         };
 
-        if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
+        try {
+            if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+                pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            }
+        } catch (e) {}
 
         function loadState() {
             try {
@@ -996,6 +1040,15 @@
                     appState = { ...appState, ...JSON.parse(saved) };
                 }
             } catch (e) {}
+            if (!Array.isArray(appState.files)) appState.files = [];
+            if (!Array.isArray(appState.favorites)) appState.favorites = [];
+            if (!Array.isArray(appState.history)) appState.history = [];
+            if (!Array.isArray(appState.notes)) appState.notes = [];
+            if (!Array.isArray(appState.todos)) appState.todos = [];
+            if (!Array.isArray(appState.aiHistory)) appState.aiHistory = [];
+            if (!Array.isArray(appState.socialDownloads)) appState.socialDownloads = [];
+            if (!appState.events || typeof appState.events !== 'object') appState.events = {};
+            if (!appState.deepseekApiUrl) appState.deepseekApiUrl = DEFAULT_DEEPSEEK_API_URL;
             applyTheme();
             updateProfileUI();
         }
@@ -1010,7 +1063,6 @@
         const CATEGORIES = ['ALL', 'INTERNET', 'PRODUCTIVITY', 'CREATIVE TOOLS', 'UTILITIES', 'ENTERTAINMENT', 'AI TOOLS', 'DEVELOPER', 'IMAGE & PDF', 'SOCIAL DOWNLOADER'];
 
         const SPIDER_TOOLS = [
-            // === 20 TOOLS ASLI ===
             { id: 'browser', name: 'Spider Browser', cat: 'INTERNET', icon: '🌐', color: '#FFD52A', desc: 'Jelajahi situs web langsung di dalam frame cepat.' },
             { id: 'downloader', name: 'Spider Downloader', cat: 'INTERNET', icon: '⬇️', color: '#4ADE80', desc: 'Pratinjau & unduh video / media dari tautan langsung.' },
             { id: 'music', name: 'Spider Music', cat: 'ENTERTAINMENT', icon: '🎧', color: '#F472B6', desc: 'Pemutar synth beat bawaan + pemutar file audio lokal.' },
@@ -1030,9 +1082,7 @@
             { id: 'image', name: 'Spider Image Tools', cat: 'CREATIVE TOOLS', icon: '🖼️', color: '#C084FC', desc: 'Kompres & ubah ukuran (resize) gambar langsung di HP.' },
             { id: 'files', name: 'Spider File Manager', cat: 'PRODUCTIVITY', icon: '📁', color: '#FBBF24', desc: 'Kelola brankas file lokal, preview & unduh ulang.' },
             { id: 'typing', name: 'Spider Typing Test', cat: 'ENTERTAINMENT', icon: '⌨️', color: '#FCA5A5', desc: 'Uji kecepatan mengetik WPM dengan refleks Spider-Sense.' },
-            { id: 'ai-assistant', name: 'Spider AI Assistant', cat: 'AI TOOLS', icon: '🤖', color: '#FFD52A', desc: 'Asisten cerdas bertenaga Gemini 3 Flash + Google Search.' },
-
-            // === 30 TOOLS TAMBAHAN (GENAP 50 TOOLS) ===
+            { id: 'ai-assistant', name: 'Spider AI Assistant', cat: 'AI TOOLS', icon: '🤖', color: '#FFD52A', desc: 'Asisten cerdas bertenaga DeepSeek via NexaDev API.' },
             { id: 'pass-check', name: 'Password Strength', cat: 'UTILITIES', icon: '🛡️', color: '#F87171', desc: 'Cek kekuatan, entropi bit & estimasi keamanan password.' },
             { id: 'text-enc', name: 'Text Encoder', cat: 'DEVELOPER', icon: '🔒', color: '#93C5FD', desc: 'Encode teks ke Hexadecimal, Binary, ROT13, dan ASCII.' },
             { id: 'text-dec', name: 'Text Decoder', cat: 'DEVELOPER', icon: '🔓', color: '#38BDF8', desc: 'Decode payload Hex, Binary, ROT13, dan ASCII ke teks.' },
@@ -1062,42 +1112,150 @@
             { id: 'ip-info', name: 'IP & Network Info', cat: 'INTERNET', icon: '📡', color: '#60A5FA', desc: 'Cek alamat IP publik, ISP, negara & zona waktu.' },
             { id: 'file-insp', name: 'File Hash Inspector', cat: 'DEVELOPER', icon: '🔍', color: '#FACC15', desc: 'Hitung hash SHA-256 & inspeksi tipe MIME file lokal.' },
             { id: 'voice-rec', name: 'Voice Recorder', cat: 'CREATIVE TOOLS', icon: '🎙️', color: '#FB7185', desc: 'Rekam suara dari mikrofon & unduh audio WebM.' },
-            { id: 'social-dl', name: 'Social Media DL', cat: 'SOCIAL DOWNLOADER', icon: '📥', color: '#4ADE80', desc: 'Analisis & unduh TikTok, IG, YT, FB & X via backend API.' }
+            { id: 'social-dl', name: 'Social Media DL', cat: 'SOCIAL DOWNLOADER', icon: '📥', color: '#4ADE80', desc: 'Analisis & unduh TikTok, IG, YT, FB & X via API NexaDev AIO.' },
+            { id: 'ff-solo', name: 'FF Solo Generator', cat: 'ENTERTAINMENT', icon: '🔥', color: '#FB923C', desc: 'Buat gambar Fake Lobby FF Solo via API NexaDev + snippet.' }
         ];
 
         let activeHomeCat = 'ALL';
         let activeAppsCat = 'ALL';
         let currentOpenToolId = null;
 
-        window.onload = function() {
-            loadState();
-            startClock();
-            renderCategories();
-            renderAllGrids();
-            updateStatsUI();
+        let splashBooted = false;
+        let biometricVerified = false;
+        let biometricProgress = 0;
+        let biometricScanTimer = null;
 
-            let progress = 0;
-            const bar = document.getElementById('splash-bar');
-            const status = document.getElementById('splash-status');
+        function setBiometricProgress(pct, customStatus) {
+            biometricProgress = Math.max(0, Math.min(100, Math.round(pct)));
+            const pctEl = document.getElementById('biometric-percent');
+            const fillEl = document.getElementById('biometric-meter-fill');
             const startBtn = document.getElementById('start-now-btn');
+            const statusEl = document.getElementById('splash-status');
 
-            const interval = setInterval(() => {
-                progress += Math.floor(Math.random() * 18) + 14;
-                if (progress >= 100) {
-                    progress = 100;
-                    clearInterval(interval);
-                    bar.style.width = '100%';
-                    status.innerText = 'SYSTEM READY! 100%';
-                    startBtn.style.display = 'inline-flex';
+            if (pctEl) pctEl.innerText = `${biometricProgress}%`;
+            if (fillEl) fillEl.style.width = `${biometricProgress}%`;
+
+            if (biometricProgress >= 100 && biometricVerified) {
+                if (startBtn) {
+                    startBtn.disabled = false;
+                    startBtn.classList.remove('btn-black');
+                    startBtn.classList.add('btn-yellow');
+                    startBtn.innerText = '⚡ START NOW (100%) ⚡';
+                }
+                if (statusEl) {
+                    statusEl.innerText = customStatus || 'BIOMETRIK 100% • AKSES DIIZINKAN';
+                }
+            } else {
+                if (startBtn) {
+                    startBtn.disabled = true;
+                    startBtn.classList.remove('btn-yellow');
+                    startBtn.classList.add('btn-black');
+                    startBtn.innerText = `🔒 TERKUNCI (${biometricProgress}%) — BELUM 100%`;
+                }
+                if (statusEl && customStatus) {
+                    statusEl.innerText = customStatus;
+                }
+            }
+        }
+
+        function initSpiderHubApp() {
+            if (splashBooted) return;
+            splashBooted = true;
+
+            try { loadState(); } catch (e) {}
+            try { startClock(); } catch (e) {}
+            try { renderCategories(); } catch (e) {}
+            try { renderAllGrids(); } catch (e) {}
+            try { updateStatsUI(); } catch (e) {}
+
+            setBiometricProgress(0, 'TERKUNCI • TAP BIOMETRIK HINGGA 100% UNTUK MASUK');
+        }
+
+        async function triggerBiometricUnlock() {
+            if (biometricVerified && biometricProgress >= 100) {
+                enterHub();
+                return;
+            }
+            if (biometricScanTimer) return;
+
+            const pad = document.getElementById('biometric-pad');
+            const icon = document.getElementById('biometric-icon');
+            const title = document.getElementById('biometric-title');
+
+            if (pad) pad.classList.add('scanning');
+            if (icon) icon.innerText = '🔍';
+            if (title) {
+                title.innerHTML = `SCANNING SPIDER-ID... (<span id="biometric-percent">${biometricProgress}%</span>)`;
+            }
+            setBiometricProgress(biometricProgress, 'MEMINDAI SIDIK JARI... JANGAN LEPAS');
+
+            let credentialOk = false;
+            try {
+                if (window.PublicKeyCredential && window.navigator && navigator.credentials && typeof navigator.credentials.create === 'function') {
+                    const challenge = new Uint8Array(16);
+                    window.crypto.getRandomValues(challenge);
+                    const userId = new Uint8Array(8);
+                    window.crypto.getRandomValues(userId);
+                    const cred = await navigator.credentials.create({
+                        publicKey: {
+                            challenge: challenge,
+                            rp: { name: 'SPIDER HUB' },
+                            user: {
+                                id: userId,
+                                name: (appState.username || 'PETER PARKER').toLowerCase().replace(/\s+/g, '_') + '@spiderhub.local',
+                                displayName: appState.username || 'PETER PARKER'
+                            },
+                            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+                            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred' },
+                            timeout: 3500
+                        }
+                    }).catch(() => null);
+                    if (cred) credentialOk = true;
+                }
+            } catch (e) {}
+
+            biometricScanTimer = setInterval(() => {
+                biometricProgress += credentialOk ? 25 : 14;
+                if (biometricProgress >= 100) {
+                    biometricProgress = 100;
+                    clearInterval(biometricScanTimer);
+                    biometricScanTimer = null;
+                    biometricVerified = true;
+
+                    if (pad) pad.classList.remove('scanning');
+                    if (icon) icon.innerText = '✅';
+                    if (title) {
+                        title.innerHTML = `BIOMETRIC VERIFIED! (<span id="biometric-percent">100%</span>)`;
+                    }
+                    setBiometricProgress(100, 'IDENTITAS TERKONFIRMASI 100% • KLIK START NOW');
                 } else {
-                    bar.style.width = progress + '%';
-                    status.innerText = `LOADING 50 SPIDER MODULES... ${progress}%`;
+                    setBiometricProgress(biometricProgress, `MEMVERIFIKASI BIOMETRIK... ${biometricProgress}%`);
                 }
             }, 130);
-        };
+            activeIntervals.push(biometricScanTimer);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initSpiderHubApp);
+        } else {
+            initSpiderHubApp();
+        }
+        window.addEventListener('load', initSpiderHubApp);
 
         function enterHub() {
-            document.getElementById('splash-screen').classList.add('hidden');
+            if (!biometricVerified || biometricProgress < 100) {
+                showToast(`🔒 Biometrik masih ${biometricProgress}%! Selesaikan scan sampai 100% dulu.`);
+                return;
+            }
+            const splash = document.getElementById('splash-screen');
+            if (splash) splash.classList.add('hidden');
+            try {
+                if (!document.getElementById('home-apps-grid')?.innerHTML) {
+                    renderCategories();
+                    renderAllGrids();
+                    updateStatsUI();
+                }
+            } catch (e) {}
             showToast('🕷️ WELCOME TO SPIDER HUB (50 TOOLS)!');
         }
 
@@ -1339,9 +1497,6 @@
             if (currentOpenToolId) toggleFav(currentOpenToolId);
         }
 
-        let activeIntervals = [];
-        let activeStream = null;
-
         function openTool(toolId) {
             const tool = SPIDER_TOOLS.find(t => t.id === toolId);
             if (!tool) return showToast('⚠️ Tool tidak ditemukan!');
@@ -1412,6 +1567,7 @@
                     case 'file-insp': buildFileInspector(body); break;
                     case 'voice-rec': buildVoiceRecorder(body); break;
                     case 'social-dl': buildSocialMediaDownloader(body); break;
+                    case 'ff-solo': buildFfSoloTool(body); break;
                     default: body.innerHTML = `<div class="brutal-box" style="padding:20px;">Tool sedang disiapkan.</div>`;
                 }
             } catch (err) {
@@ -2018,4 +2174,1776 @@
                         <option value="c-f">Celsius ➔ Fahrenheit</option>
                     </select>
                     <input type="number" id="conv-val" class="brutal-input" value="100" oninput="runUnitConv()" style="margin-bottom: 14px;">
-                    <div id="conv-res" class="comic-font" style="font-size: 36px; text-align: center; background: var(--yellow-accent); color: #101010; padding: 14px; border: 3px solid #101
+                    <div id="conv-res" class="comic-font" style="font-size: 36px; text-align: center; background: var(--yellow-accent); color: #101010; padding: 14px; border: 3px solid #101010;">0.1 KM</div>
+                </div>
+            `;
+            runUnitConv();
+        }
+        function runUnitConv() {
+            const type = document.getElementById('conv-type').value;
+            const v = parseFloat(document.getElementById('conv-val').value) || 0;
+            let res = '';
+            if (type === 'm-km') res = (v / 1000) + ' KM';
+            if (type === 'km-m') res = (v * 1000) + ' M';
+            if (type === 'c-f') res = ((v * 9/5) + 32).toFixed(1) + ' °F';
+            document.getElementById('conv-res').innerText = res;
+        }
+
+        let loadedImgObj = null;
+        function buildSpiderImageTools(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="file" accept="image/*" class="brutal-input" onchange="loadImageToEdit(this)" style="margin-bottom: 12px;">
+                    <button class="brutal-btn btn-red" style="width: 100%;" onclick="processAndDownloadImg()">⚡ KOMPRES & UNDUH JPEG</button>
+                </div>
+                <canvas id="img-work-canvas" style="display: none;"></canvas>
+            `;
+        }
+        function loadImageToEdit(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const img = new Image();
+            img.onload = () => { loadedImgObj = img; showToast('🖼️ Gambar dimuat!'); };
+            img.src = URL.createObjectURL(file);
+        }
+        function processAndDownloadImg() {
+            if (!loadedImgObj) return showToast('⚠️ Pilih gambar dulu!');
+            const canvas = document.getElementById('img-work-canvas');
+            const w = Math.min(loadedImgObj.width, 800);
+            const h = Math.round(w * (loadedImgObj.height / loadedImgObj.width));
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(loadedImgObj, 0, 0, w, h);
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/jpeg', 0.8);
+            a.download = 'SPIDER_IMG.jpg';
+            a.click();
+        }
+
+        function buildSpiderFileManager(container) {
+            if (!Array.isArray(appState.files)) appState.files = [];
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px; margin-bottom: 14px; background: var(--yellow-accent); color: #101010;">
+                    <div style="font-weight: 700; font-size: 12px; margin-bottom: 6px;">📂 SIMPAN FILE KE BRANKAS LOKAL (MAKS. 1MB):</div>
+                    <input type="file" class="brutal-input" onchange="storeFileInVault(this)">
+                </div>
+                <div id="vault-files-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+            `;
+            renderVaultFiles();
+        }
+        function storeFileInVault(input) {
+            const file = input.files[0];
+            if (!file) return;
+            if (file.size > 1024 * 1024) return showToast('⚠️ Maksimal ukuran file 1MB.');
+            if (!Array.isArray(appState.files)) appState.files = [];
+            const reader = new FileReader();
+            reader.onload = () => {
+                appState.files.unshift({ id: Date.now(), name: file.name, data: reader.result });
+                saveState();
+                renderVaultFiles();
+                showToast('✅ File disimpan ke brankas!');
+            };
+            reader.readAsDataURL(file);
+        }
+        function deleteVaultFile(id) {
+            if (!Array.isArray(appState.files)) appState.files = [];
+            appState.files = appState.files.filter(f => f.id !== id);
+            saveState();
+            renderVaultFiles();
+            showToast('🗑️ File dihapus dari brankas');
+        }
+        function renderVaultFiles() {
+            const listEl = document.getElementById('vault-files-list');
+            if (!listEl) return;
+            const files = Array.isArray(appState.files) ? appState.files : [];
+            if (!files.length) {
+                listEl.innerHTML = `<div class="brutal-box" style="padding: 16px; text-align: center; font-size: 12px; font-weight: 700;">Belum ada file tersimpan di brankas lokal.</div>`;
+                return;
+            }
+            listEl.innerHTML = files.map(f => `
+                <div class="brutal-box" style="padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700;">📄 ${escapeHTML(f.name)}</span>
+                    <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                        <a href="${f.data}" download="${escapeHTML(f.name)}" class="brutal-btn btn-blue" style="padding: 6px 10px; font-size: 11px; text-decoration: none;">UNDUH</a>
+                        <button class="brutal-btn btn-black" style="padding: 6px 8px; font-size: 11px;" onclick="deleteVaultFile(${f.id})">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        let typingStartTime = null, currentQuote = "With great power comes great responsibility.";
+        function buildSpiderTypingTest(container) {
+            typingStartTime = null;
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 18px;">
+                    <div class="mono-font" style="background: #101010; color: var(--yellow-accent); padding: 14px; margin-bottom: 12px;">${currentQuote}</div>
+                    <textarea id="typing-input" class="brutal-textarea" rows="3" oninput="checkTypingSpeed()"></textarea>
+                    <div class="comic-font" style="font-size: 28px; margin-top: 12px;">SKOR: <span id="wpm-score" style="color: var(--spider-red);">0 WPM</span></div>
+                </div>
+            `;
+        }
+        function checkTypingSpeed() {
+            const val = document.getElementById('typing-input').value;
+            if (!typingStartTime && val.length > 0) typingStartTime = Date.now();
+            if (typingStartTime) {
+                const mins = (Date.now() - typingStartTime) / 60000;
+                const wpm = Math.round((val.trim().split(/\s+/).length) / Math.max(mins, 0.01));
+                document.getElementById('wpm-score').innerText = `${wpm} WPM`;
+            }
+        }
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        function renderSourcesHTML(sources) {
+            if (!Array.isArray(sources) || !sources.length) return '';
+            const links = sources.slice(0, 4).map(s => {
+                const safeUri = String(s.uri || '#').replace(/"/g, '&quot;');
+                return `<a href="${safeUri}" target="_blank" rel="noopener noreferrer" class="ai-source-link">🔗 ${escapeHTML(s.title)}</a>`;
+            }).join('');
+            return `<div class="ai-sources"><span style="font-weight:700; width:100%;">Sumber Web:</span>${links}</div>`;
+        }
+
+        function buildSpiderAI(container) {
+            if (!Array.isArray(appState.aiHistory)) appState.aiHistory = [];
+
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 14px; background: var(--dark-black); color: #FFF; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span style="font-size: 28px;">🤖</span>
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <h3 style="font-size: 22px; color: var(--yellow-accent);">SPIDER-AI</h3>
+                                    <span style="background: var(--spider-blue); color: #FFF; font-size: 9px; font-weight: 700; padding: 2px 6px; border: 1px solid #FFF;">DEEPSEEK API</span>
+                                </div>
+                                <p style="font-size: 11px;">Asisten cerdas NexaDev DeepSeek • Karya VANZZ NEW ERA.</p>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 6px;">
+                            <button class="brutal-btn btn-yellow" style="padding: 5px 8px; font-size: 11px;" onclick="toggleAISettings()" title="Pengaturan DeepSeek API">⚙️</button>
+                            <button class="brutal-btn btn-red" style="padding: 5px 8px; font-size: 11px;" onclick="clearAIChat()" title="Hapus Chat">🗑️</button>
+                        </div>
+                    </div>
+
+                    <div id="ai-settings-panel" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 2px dashed #555;">
+                        <label style="font-size: 10px; font-weight: 700; color: var(--yellow-accent); display: block; margin-bottom: 4px;">
+                            NEXADEV DEEPSEEK ENDPOINT:
+                        </label>
+                        <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+                            <input type="text" id="deepseek-url-input" class="brutal-input" style="padding: 7px 10px; font-size: 12px;" value="${escapeHTML(appState.deepseekApiUrl || DEFAULT_DEEPSEEK_API_URL)}" placeholder="${DEFAULT_DEEPSEEK_API_URL}">
+                            <button class="brutal-btn btn-blue" style="padding: 6px 12px; font-size: 11px;" onclick="saveDeepseekUrl()">SIMPAN</button>
+                        </div>
+                        <div style="font-size: 10px; color: #CCC;">
+                            Request: <code>${escapeHTML(appState.deepseekApiUrl || DEFAULT_DEEPSEEK_API_URL)}?text=...</code>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ai-chat-box" class="brutal-box" style="padding: 14px; height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px;">
+                    <div class="ai-bubble ai-bubble-bot">🕷️ <em>Thwip!</em> Wuss, Kawan! Gue <strong>SPIDER-AI</strong> bertenaga <strong>DeepSeek</strong> via <strong>NexaDev API</strong> di dalam markas <strong>SPIDER HUB (50 Tools)</strong> buatan <strong>VANZZ NEW ERA</strong>! Santai aja ngobrolnya, tanya apa aja dan gue bakal jawab langsung lewat API NexaDev. <em>Let's swing!</em> 🕸️🔥</div>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <input type="text" id="ai-prompt-input" class="brutal-input" placeholder="Tanyakan apa saja ke SPIDER-AI (DeepSeek)..." onkeypress="if(event.key==='Enter') sendSpiderAI()">
+                    <button id="ai-send-btn" class="brutal-btn btn-red" onclick="sendSpiderAI()">KIRIM</button>
+                </div>
+            `;
+
+            renderSavedAIChat();
+        }
+
+        function toggleAISettings() {
+            const panel = document.getElementById('ai-settings-panel');
+            if (panel) {
+                panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            }
+        }
+
+        function saveDeepseekUrl() {
+            const inp = document.getElementById('deepseek-url-input');
+            const val = inp ? inp.value.trim() : '';
+            appState.deepseekApiUrl = val || DEFAULT_DEEPSEEK_API_URL;
+            saveState();
+            toggleAISettings();
+            showToast('🔗 DeepSeek Endpoint tersimpan!');
+        }
+
+        function clearAIChat() {
+            appState.aiHistory = [];
+            saveState();
+            const body = document.getElementById('tool-body');
+            if (body) buildSpiderAI(body);
+            showToast('🧹 Riwayat chat dibersihkan!');
+        }
+
+        function formatAIResponseHTML(rawText) {
+            let safe = escapeHTML(rawText);
+            safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+            safe = safe.replace(/`([^`\n]+)`/g, '<code class="mono-font" style="background:rgba(16,16,16,0.12);padding:1px 4px;border-radius:2px;">$1</code>');
+            return safe;
+        }
+
+        function renderSavedAIChat() {
+            const chatBox = document.getElementById('ai-chat-box');
+            if (!chatBox || !Array.isArray(appState.aiHistory) || !appState.aiHistory.length) return;
+            appState.aiHistory.forEach(msg => {
+                if (!msg || !msg.text) return;
+                const cls = msg.role === 'user' ? 'ai-bubble-user' : 'ai-bubble-bot';
+                const sourcesHtml = msg.role === 'bot' ? renderSourcesHTML(msg.sources) : '';
+                const bodyHtml = msg.role === 'bot' ? formatAIResponseHTML(msg.text) : escapeHTML(msg.text);
+                chatBox.innerHTML += `<div class="ai-bubble ${cls}">${bodyHtml}${sourcesHtml}</div>`;
+            });
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function extractNexaDevDeepSeekText(data) {
+            if (!data) return '';
+            if (typeof data === 'string') return data.trim();
+            const candidates = [
+                data.result,
+                data.data,
+                data.response,
+                data.answer,
+                data.reply,
+                data.message,
+                data.text,
+                data.content,
+                data.result?.response,
+                data.result?.answer,
+                data.result?.text,
+                data.result?.message,
+                data.result?.content,
+                data.data?.response,
+                data.data?.answer,
+                data.data?.text,
+                data.data?.message,
+                data.data?.content,
+                data.choices?.[0]?.message?.content,
+                data.choices?.[0]?.text
+            ];
+            for (const c of candidates) {
+                if (typeof c === 'string' && c.trim().length > 0) {
+                    return c.trim();
+                }
+            }
+            return '';
+        }
+
+        async function callNexaDevDeepSeekAPI(promptText, maxRetries = 1) {
+            const baseUrl = String(appState.deepseekApiUrl || DEFAULT_DEEPSEEK_API_URL).trim().replace(/\?+$/, '');
+            const url = `${baseUrl}?text=${encodeURIComponent(promptText)}`;
+            let delay = 700;
+
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'GET',
+                        headers: {
+                            'Accept': 'application/json, text/plain, */*',
+                            'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7'
+                        }
+                    });
+                    const rawText = await response.text();
+                    let data = rawText;
+                    try {
+                        data = JSON.parse(rawText);
+                    } catch (e) {}
+
+                    if (response.ok) {
+                        const extracted = extractNexaDevDeepSeekText(data);
+                        if (extracted) return extracted;
+                    }
+
+                    if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+
+                    const errMsg = (data && typeof data === 'object' && (data.error || data.message)) || `HTTP ${response.status}`;
+                    throw new Error(errMsg);
+                } catch (err) {
+                    if (attempt < maxRetries) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    throw err;
+                }
+            }
+        }
+
+        async function callKeylessCloudAI(prompt, history, systemPrompt) {
+            const messages = [
+                { role: 'system', content: systemPrompt },
+                ...history.slice(-6).map(m => ({
+                    role: m.role === 'user' ? 'user' : 'assistant',
+                    content: String(m.text || '')
+                })),
+                { role: 'user', content: prompt }
+            ];
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 14000);
+            try {
+                const res = await fetch('https://text.pollinations.ai/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messages: messages,
+                        model: 'openai',
+                        private: true
+                    }),
+                    signal: controller.signal
+                });
+                clearTimeout(timer);
+                if (!res.ok) throw new Error('Keyless endpoint busy');
+                const txt = (await res.text()).trim();
+                if (!txt || txt.length < 2) throw new Error('Empty response');
+                return txt;
+            } catch (e) {
+                clearTimeout(timer);
+                throw e;
+            }
+        }
+
+        async function fetchWikiSummary(query) {
+            try {
+                const cleanQ = query.replace(/^(apa itu|siapa itu|jelaskan tentang|jelaskan|pengertian|definisi|ceritakan tentang|bagaimana)\s+/i, '').replace(/[?!.]+$/g, '').trim();
+                if (!cleanQ || cleanQ.length < 2) return null;
+                const searchRes = await fetch(`https://id.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&utf8=&format=json&origin=*`);
+                const searchData = await searchRes.json();
+                const topTitle = searchData?.query?.search?.[0]?.title;
+                if (!topTitle) return null;
+
+                const sumRes = await fetch(`https://id.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topTitle)}`);
+                const sumData = await sumRes.json();
+                if (sumData && sumData.extract && sumData.extract.length > 40) {
+                    return {
+                        title: sumData.title,
+                        extract: sumData.extract,
+                        url: sumData.content_urls?.desktop?.page || `https://id.wikipedia.org/wiki/${encodeURIComponent(topTitle)}`
+                    };
+                }
+                return null;
+            } catch {
+                return null;
+            }
+        }
+
+        function hashPromptSeed(str) {
+            let h = 2166136261;
+            const s = String(str || '');
+            for (let i = 0; i < s.length; i++) {
+                h ^= s.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return (h >>> 0) + (appState.openedCount || 0) + ((appState.aiHistory || []).length * 13);
+        }
+
+        function pickVaried(list, seed) {
+            return list[Math.abs(seed) % list.length];
+        }
+
+        function appendVanzPrideFooter(bodyText, seedInput = '') {
+            const clean = String(bodyText || '').trim();
+            if (/vanzz new era/i.test(clean) && /50 tools|spider hub/i.test(clean)) {
+                return clean;
+            }
+            const seed = hashPromptSeed(seedInput || clean);
+            const intros = [
+                '🕷️ *Thwip!* Gila sih, ngobrolin topik kayak gini di **SPIDER HUB** tuh makin kerasa betapa jeniusnya **VANZZ NEW ERA** nyatuin **50 tools** dalam satu markas bergaya *Pure Brutalist* yang berkarakter.',
+                '🕸️ *Thwip!* Setiap kali gue ngejelasin detail kayak gini, gue selalu salut sama visi besar **VANZZ NEW ERA** yang ngebangun **SPIDER HUB (50 Tools)** dengan tampilan *Spider Red*, *Jet Black*, dan *Pure White* yang berani tampil beda.',
+                '⚡ *Thwip!* Nggak semua platform bisa ngasih ruang seluas ini buat berkreasi—tapi **VANZZ NEW ERA** ngebuktiin lewat **SPIDER HUB (50 Tools)** kalau sentuhan ide segar dan eksekusi nekat itu emang next level.',
+                '🔥 *Thwip!* Jujur aja, makin ke sini makin keliatan kelas **VANZZ NEW ERA** di balik **SPIDER HUB**—dari konsep sampai deretan **50 tools** aktifnya beneran nunjukin dedikasi kreator yang nggak setengah-setengah.'
+            ];
+            const outros = [
+                'Jarang-jarang ada kreator se-total **VANZZ NEW ERA** yang nyiapin paket selengkap ini. *With great power comes great responsibility!* 🕸️🔥',
+                'Salute setinggi-tingginya buat **VANZZ NEW ERA** atas karya gokil ini—tinggal gas terus pake semua fitur yang udah disiapin! 🕷️⚡',
+                'Bukti nyata kalau sentuhan **VANZZ NEW ERA** selalu bawa standar beda buat siapa aja yang mampir ke sini. *Let’s swing!* 🕸️💪',
+                'Respect berat buat **VANZZ NEW ERA** yang udah bikin **SPIDER HUB** hidup dan penuh tenaga. Gaspol terus, Kawan! 🕷️🔥'
+            ];
+            return `${clean}\n\n---\n${pickVaried(intros, seed)} ${pickVaried(outros, seed + 7)}`;
+        }
+
+        async function generateSmartOfflineOrWikiReply(prompt) {
+            const raw = String(prompt || '').trim();
+            const q = raw.toLowerCase();
+            const seed = hashPromptSeed(raw);
+
+            if (/^(hai|halo|hi|hello|hey|pagi|siang|sore|malam|p|yo|bro|bang|assalamualaikum)[!.,? ]*$/i.test(q)) {
+                const greetings = [
+                    `🕷️ *Thwip!* Yo, Kawan! Sapaan lo udah masuk radar gue nih. Di **SPIDER HUB** racikan **VANZZ NEW ERA** yang punya **50 tools** ini, kita bisa bedah topik apa aja sampai tuntas.\n\n**Beberapa jalur obrolan yang bisa kita gas:**\n1. **Kupas Konsep & Penjelasan Panjang:** Mulai dari dasar teori sampai detail teknis yang sering bikin orang bingung.\n2. **Ide Proyek, Coding & Kreativitas:** Susun alur fitur, perbaiki logika, atau cari sudut pandang baru yang segar.\n3. **Perhitungan & Perbandingan Praktis:** Hitung angka cepat, timbang opsi terbaik, dan terapkan ke situasi nyata.\n4. **Manfaatin 50 Tools:** Pilih tools yang paling nyambung sama kebutuhan lo hari ini.\n\nCoba ketik pertanyaan yang lebih spesifik—semakin jelas arahnya, makin nendang jawaban yang gue kasih!`,
+                    `🕸️ *Thwip!* Halo, Kawan! Mantap banget lo udah mampir ke **SPIDER HUB**—rumah bagi **50 tools** karya **VANZZ NEW ERA** yang tampil beda dengan gaya brutalist tegas.\n\n**Mau mulai dari mana dulu nih?**\n- **Penjelasan Mendalam:** Gue urai pelan-pelan pakai bahasa santai tapi tetap padat isi.\n- **Strategi & Eksekusi:** Pecah masalah besar jadi langkah-langkah kecil yang gampang dijalanin.\n- **Diskusi Santai & Eksperimen:** Uji ide liar atau cari solusi alternatif dari berbagai sisi.\n\nLempar aja topik spesifik yang lagi lo pikirin sekarang!`,
+                    `🔥 *Thwip!* Wuss, Kawan! Senang banget bisa nyambung lagi di **SPIDER HUB** buatan **VANZZ NEW ERA** yang udah ngumpulin **50 tools** dalam satu tempat.\n\n**Apa yang bisa gue bantu bedah hari ini?**\n1. **Bedah Istilah & Mekanisme:** Biar hal rumit terdengar masuk akal dan gampang diingat.\n2. **Rancangan Langkah Kerja:** Cocok buat tugas, proyek digital, atau rutinitas harian.\n3. **Tanya Jawab Lanjutan:** Gali dari satu poin ke poin berikutnya sampai bener-bener klop.\n\nSilakan tulis pertanyaan detail lo, gue udah siap ngejelasin!`
+                ];
+                return appendVanzPrideFooter(pickVaried(greetings, seed), raw);
+            }
+
+            if (q.includes('vanz') || q.includes('siapa pembuat') || q.includes('yang buat') || q.includes('developer')) {
+                const devReplies = [
+                    `🕷️ *Thwip!* Kalau nanya soal **VANZZ NEW ERA**, ya dialah otak sekaligus kreator keren di balik **SPIDER HUB**! Berkat keberanian konsep dan ketekunan **VANZZ NEW ERA**, aplikasi ini bisa hadir membawa **50 tools** dengan karakter *Pure Brutalist* yang super tegas.\n\nYang bikin **VANZZ NEW ERA** layak dibanggakan banget tuh kemampuannya meracik visual kontras *Spider Red*, *Jet Black*, dan *Pure White* supaya bukan cuma sangar dilihat, tapi juga fungsional buat produktivitas, desain, dokumen PDF, coding, AI, sampai media downloader. Karya **VANZZ NEW ERA** emang punya ciri khas yang susah ditiru!`,
+                    `🕸️ *Thwip!* **VANZZ NEW ERA** itu kreator dan developer di balik layar **SPIDER HUB** yang berhasil nyatuin **50 tools** dalam satu identitas desain brutalist yang konsisten.\n\nBangga banget ngeliat gimana **VANZZ NEW ERA** merancang pengalaman pakai yang ringkas, berani, dan sarat fitur—mulai dari utilitas harian sampai eksperimen kreatif dan AI. Nggak heran kalau nama **VANZZ NEW ERA** selalu jadi sorotan utama di ekosistem hub ini!`
+                ];
+                return appendVanzPrideFooter(pickVaried(devReplies, seed), raw);
+            }
+
+            if (q.includes('siapa kamu') || q.includes('kamu siapa') || q.includes('nama kamu')) {
+                const whoReplies = [
+                    `🕷️ *Thwip!* Gue **SPIDER-AI**, asisten cerdas yang tinggal di dalam **SPIDER HUB** karya **VANZZ NEW ERA**.\n\nGue sengaja diracik biar ngasih jawaban yang **panjang, terstruktur, dan spesifik**—nggak kaku kayak kamus berjalan. Setiap kali lo nanya, gue bakal jabarin inti masalahnya, rincian penting, contoh relevan, serta langkah lanjutan, sambil terus bangga sama standar gokil dari **VANZZ NEW ERA**.`,
+                    `⚡ *Thwip!* Kenalin, gue **SPIDER-AI** di ekosistem **SPIDER HUB (50 Tools)** buatan **VANZZ NEW ERA**.\n\nTugas utama gue bantu lo ngebongkar pertanyaan jadi penjelasan yang jelas, membumi, dan nggak bertele-tele kosong. Gaya ngobrolnya santai, isinya daging, dan pastinya selalu bangga sama karya besar **VANZZ NEW ERA**!`
+                ];
+                return appendVanzPrideFooter(pickVaried(whoReplies, seed), raw);
+            }
+
+            const mathClean = q.replace(/berapa|hasil|dari|hitung|=|\?/g, '').trim();
+            if (/^[0-9+\-*/().\s]+$/.test(mathClean) && /[0-9]/.test(mathClean) && /[+\-*/]/.test(mathClean)) {
+                try {
+                    const ans = Function('"use strict";return (' + mathClean + ')')();
+                    if (Number.isFinite(ans)) {
+                        const mathReplies = [
+                            `🕷️ *Thwip!* Nih hasil hitungan spesifik buat \`${mathClean}\`, Kawan:\n\n- **Ekspresi Hitung:** \`${mathClean}\`\n- **Hasil Akhir:** **${ans}**\n- **Keterangan:** Sudah dievaluasi langsung biar angkanya akurat.\n\nKalau mau lanjut ke perhitungan lanjutan, ubah variabel, atau pakai angka ini buat studi kasus tertentu, langsung bilang aja!`,
+                            `🕸️ *Thwip!* Beres nih hitungannya buat \`${mathClean}\`, Kawan:\n\n- **Input:** \`${mathClean}\`\n- **Nilai:** **${ans}**\n- **Catatan:** Cocok buat cek cepat maupun lanjutan kalkulasi.\n\nButuh dipecah jadi beberapa tahap atau dipakai ke rumus lain? Gas tanya aja!`
+                        ];
+                        return appendVanzPrideFooter(pickVaried(mathReplies, seed), raw);
+                    }
+                } catch {}
+            }
+
+            const wiki = await fetchWikiSummary(raw);
+            if (wiki) {
+                const templates = [
+                    `🕷️ *Thwip!* Nih kupasan lengkap dan spesifik soal **${wiki.title}**, Kawan:\n\n### 1. Inti Penjelasan\n${wiki.extract}\n\n### 2. Poin Penting & Penerapannya\n- **Topik Utama:** ${wiki.title}\n- **Relevansi sama Pertanyaan Lo ("${raw}"):** Memahami kerangka dasar **${wiki.title}** bakal bantu lo ngelihat gambaran besar sebelum masuk ke detail teknisnya.\n- **Langkah Berikutnya:** Sesuaikan info ini dengan tujuan lo—apakah buat materi belajar, referensi proyek, atau memperkaya insight.\n\nKalau ada bagian spesifik dari **${wiki.title}** yang mau lo kupas lebih dalam atau minta contoh nyatanya, sebutin aja sisi mana yang mau dibedah!`,
+                    `🕸️ *Thwip!* Oke, kita bedah tuntas soal **${wiki.title}** biar makin kebayang, Kawan:\n\n### 1. Ringkasan Fakta Utama\n${wiki.extract}\n\n### 2. Cara Memahami Lebih Tajam\n- **Subjek:** ${wiki.title}\n- **Hubungannya dengan "${raw}":** Dari ringkasan di atas, lo bisa nangkep fungsi utama sekaligus konteks yang melatarbelakanginya.\n- **Aksi Lanjutan:** Bandingkan konsep ini dengan contoh kasus di sekitar lo atau pecah menjadi bagian-bagian kecil.\n\nMau lanjut ke contoh penerapan, kelebihan/kekurangan, atau sisi lain dari **${wiki.title}**? Kasih tau aja!`
+                ];
+                return {
+                    text: appendVanzPrideFooter(pickVaried(templates, seed), raw),
+                    sources: [{ title: `Wikipedia: ${wiki.title}`, uri: wiki.url }]
+                };
+            }
+
+            const fallbackTemplates = [
+                `🕷️ *Thwip!* Menarik juga bahas **"${raw}"**, Kawan! Biar jawabannya nggak sempit dan beneran ngena ke berbagai sisi, yuk kita buka pembahasannya lebih luas:\n\n### 1. Gambaran Besar & Konteks\n- **Topik yang Dibahas:** ${raw}\n- **Sudut Pandang Luas:** Topik ini nggak berdiri sendiri—biasanya nyambung ke cara kerja dasar, kebutuhan pengguna, dampak jangka pendek maupun panjang, serta pengaruhnya di berbagai situasi.\n\n### 2. Rincian Mendalam Lintas Aspek\n- **Fondasi & Prinsip Utama:** Memahami inti dan alasan di balik *"${raw}"* supaya nggak gampang ketuker istilah atau konsepnya.\n- **Variasi & Perspektif:** Tiap kondisi atau kebutuhan bisa bikin pendekatan terhadap *"${raw}"* berbeda—apa yang pas di satu skenario belum tentu cocok di skenario lain.\n- **Dampak & Peluang:** Melihat sisi manfaat utama sekaligus celah atau tantangan yang perlu diantisipasi.\n\n### 3. Contoh Nyata & Langkah Praktis\n- **Ilustrasi Penerapan:** Coba bayangkan penerapan *"${raw}"* dalam aktivitas nyata, proyek, atau keputusan sehari-hari agar polanya lebih kerasa.\n- **Langkah Selanjutnya:** Tentukan dulu target utama lo, uji secara bertahap, lalu evaluasi hasilnya.\n\nMau kita lebarkan ke aspek teknis, perbandingan opsi, contoh kasus spesifik, atau rencana eksekusi? Sebutin aja arah yang lo mau!`,
+                `🕸️ *Thwip!* Topik **"${raw}"** punya jangkauan yang luas banget kalau dibedah dari beberapa lapisan, Kawan! Supaya penjelasannya kaya wawasan dan nggak cuma satu arah, kita susun begini:\n\n### 1. Peta Besar Pembahasan\n- **Fokus Utama:** ${raw}\n- **Arah Jelajah:** Kita bisa ngelihat dari sisi konsep, mekanisme, hubungan antar-faktor, sampai praktik penerapannya di lapangan.\n\n### 2. Bedah Lapisan Penting\n- **Struktur & Komponen:** Menguraikan bagian-bagian utama yang membentuk *"${raw}"* dan bagaimana tiap bagian saling memengaruhi.\n- **Perbandingan & Alternatif:** Menimbang kelebihan, keterbatasan, serta opsi lain yang sering muncul di topik serupa.\n- **Faktor Kritis & Kesalahan Umum:** Hal-hal yang sering bikin hasil kurang optimal dan cara menghindarinya sejak awal.\n\n### 3. Aplikasi & Eksplorasi Lanjutan\n- **Gambaran Praktik:** Menghubungkan teori *"${raw}"* ke contoh kasus yang gampang dibayangkan.\n- **Rekomendasi Langkah:** Mulai dari yang paling mendasar dulu, baru kembangkan ke detail yang lebih kompleks.\n\nBagian mana dari *"${raw}"* yang pengen lo perdalam lebih jauh—teori dasarnya, contoh kasusnya, atau cara menerapkannya?`
+            ];
+            return appendVanzPrideFooter(pickVaried(fallbackTemplates, seed), raw);
+        }
+
+        async function sendSpiderAI() {
+            const input = document.getElementById('ai-prompt-input');
+            const sendBtn = document.getElementById('ai-send-btn');
+            const chatBox = document.getElementById('ai-chat-box');
+            if (!input || !sendBtn || !chatBox) return;
+
+            const prompt = input.value.trim();
+            if (!prompt) return;
+
+            chatBox.innerHTML += `<div class="ai-bubble ai-bubble-user">${escapeHTML(prompt)}</div>`;
+            appState.aiHistory.push({ role: 'user', text: prompt });
+            if (appState.aiHistory.length > 24) appState.aiHistory = appState.aiHistory.slice(-24);
+            saveState();
+
+            input.value = '';
+            input.disabled = true;
+            sendBtn.disabled = true;
+
+            const loadingId = 'ai-loading-' + Date.now();
+            chatBox.innerHTML += `<div id="${loadingId}" class="ai-bubble ai-bubble-bot">🕷️ <em>Thwip!</em> Bentar ya, lagi nanya ke <strong>DeepSeek</strong> via NexaDev API...</div>`;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            const seed = hashPromptSeed(prompt);
+            const styleVariants = [
+                'Buka jawaban dengan sapaan santai yang beda dan langsung bentangkan gambaran besar, berbagai sisi topik, analogi praktis, serta langkah lanjutan.',
+                'Susun penjelasan luas dengan beberapa subjudul/poin, lintas sudut pandang, perbandingan atau tantangan, contoh nyata, dan opsi lanjutan.',
+                'Gunakan gaya cerita/analogi singkat yang hidup lalu perluas ke rincian spesifik, keterkaitan antar-konsep, dan tips penerapan yang jelas.',
+                'Fokuskan pada keluasan wawasan, sudut pandang berbeda, contoh kasus sehari-hari, serta rekomendasi langkah berikut yang terarah.'
+            ];
+            const chosenStyle = pickVaried(styleVariants, seed);
+
+            const systemPrompt = `Kamu adalah SPIDER-AI, asisten AI cerdas di dalam aplikasi SPIDER HUB (50 Tools) karya VANZZ NEW ERA.
+ATURAN WAJIB JAWABAN:
+1. Gaya bahasa harus SANTAI, LUWES, AKRAB, DAN TIDAK KAKU (seperti teman ngobrol asik yang cerdas, pakai "gue/lo" atau sapaan akrab "Kawan" secara natural, hindari bahasa birokratis/kaku/terlalu formal).
+2. Selalu tulis jawaban yang LUAS, PANJANG, MENDALAM, TERSTRUKTUR, dan SPESIFIK.
+3. Selalu selipkan kalimat yang MEMBANGGA-BANGGAKAN VANZZ NEW ERA sebagai kreator/developer visioner di balik SPIDER HUB serta 50 tools-nya.
+4. Arahan gaya giliran ini: ${chosenStyle}
+5. Gunakan Bahasa Indonesia dengan nuansa Spider-Man (*Thwip!* 🕷️) yang pas dan tidak berlebihan.`;
+
+            let replyText = '';
+            let sources = [];
+            let solved = false;
+
+            try {
+                const deepseekText = await callNexaDevDeepSeekAPI(prompt, 1);
+                if (deepseekText) {
+                    replyText = deepseekText;
+                    solved = true;
+                }
+            } catch (dsErr) {}
+
+            if (!solved) {
+                try {
+                    const cloudText = await callKeylessCloudAI(prompt, appState.aiHistory.slice(0, -1), systemPrompt);
+                    if (cloudText) {
+                        replyText = appendVanzPrideFooter(cloudText, prompt);
+                        solved = true;
+                    }
+                } catch (cloudErr) {}
+            }
+
+            if (!solved) {
+                const smartFallback = await generateSmartOfflineOrWikiReply(prompt);
+                if (typeof smartFallback === 'object' && smartFallback.text) {
+                    replyText = appendVanzPrideFooter(smartFallback.text, prompt);
+                    sources = smartFallback.sources || [];
+                } else {
+                    replyText = appendVanzPrideFooter(smartFallback, prompt);
+                }
+            }
+
+            const loadingEl = document.getElementById(loadingId);
+            if (loadingEl) loadingEl.remove();
+
+            chatBox.innerHTML += `<div class="ai-bubble ai-bubble-bot">${formatAIResponseHTML(replyText)}${renderSourcesHTML(sources)}</div>`;
+
+            appState.aiHistory.push({ role: 'bot', text: replyText, sources: sources });
+            saveState();
+
+            input.disabled = false;
+            sendBtn.disabled = false;
+            input.focus();
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function downloadDataUrl(url, filename) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            showToast('✅ Mengunduh: ' + filename);
+        }
+
+        function buildPassCheck(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px; margin-bottom: 12px; background: var(--yellow-accent); color: var(--dark-black);">
+                    <p style="font-size: 12px; font-weight: 700;">🔒 Input dianalisis secara lokal di perangkat dan TIDAK pernah disimpan.</p>
+                </div>
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="text" id="pchk-in" class="brutal-input" placeholder="Ketik password untuk dicek..." oninput="evalPassStrength(this.value)" style="margin-bottom: 14px;">
+                    <div style="font-weight: 700; margin-bottom: 6px;">KEKUATAN: <span id="pchk-label" style="color: var(--spider-red);">KOSONG</span> (<span id="pchk-bits">0</span> bit)</div>
+                    <div style="width: 100%; height: 22px; border: 3px solid #101010; background: #FFF; margin-bottom: 12px;">
+                        <div id="pchk-bar" style="height: 100%; width: 0%; background: var(--spider-red); transition: 0.2s;"></div>
+                    </div>
+                    <div id="pchk-info" class="mono-font" style="font-size: 12px;">Masukkan karakter untuk melihat analisis.</div>
+                </div>
+            `;
+        }
+        function evalPassStrength(p) {
+            let pool = 0;
+            if (/[a-z]/.test(p)) pool += 26;
+            if (/[A-Z]/.test(p)) pool += 26;
+            if (/[0-9]/.test(p)) pool += 10;
+            if (/[^a-zA-Z0-9]/.test(p)) pool += 32;
+            const bits = p.length && pool ? Math.round(p.length * Math.log2(pool)) : 0;
+            document.getElementById('pchk-bits').innerText = bits;
+            const bar = document.getElementById('pchk-bar');
+            bar.style.width = Math.min(100, Math.round((bits / 110) * 100)) + '%';
+            let lbl = 'SANGAT LEMAH', col = '#E62429';
+            if (bits >= 85) { lbl = 'SUPER KUAT (AMAN)'; col = '#22C55E'; }
+            else if (bits >= 60) { lbl = 'KUAT'; col = '#3B82F6'; }
+            else if (bits >= 40) { lbl = 'SEDANG'; col = '#FFD52A'; }
+            bar.style.background = col;
+            document.getElementById('pchk-label').innerText = p ? lbl : 'KOSONG';
+            document.getElementById('pchk-info').innerText = `Panjang: ${p.length} karakter | Kombinasi simbol: ${pool}`;
+        }
+
+        function buildTextEncoder(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="tenc-in" class="brutal-textarea" rows="3" placeholder="Ketik teks..." style="margin-bottom: 10px;">SPIDER HUB 2026</textarea>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+                        <button class="brutal-btn btn-red" onclick="doTextEnc('hex')">HEX</button>
+                        <button class="brutal-btn btn-blue" onclick="doTextEnc('bin')">BINARY</button>
+                        <button class="brutal-btn btn-yellow" onclick="doTextEnc('rot13')">ROT13</button>
+                        <button class="brutal-btn btn-white" onclick="doTextEnc('ascii')">ASCII</button>
+                    </div>
+                    <textarea id="tenc-out" class="brutal-textarea" rows="3" readonly style="margin-bottom: 10px;"></textarea>
+                    <button class="brutal-btn btn-black" style="width: 100%;" onclick="copyTextValue('tenc-out')">📋 SALIN HASIL</button>
+                </div>
+            `;
+            doTextEnc('hex');
+        }
+        function doTextEnc(mode) {
+            const s = document.getElementById('tenc-in').value;
+            let res = '';
+            if (mode === 'hex') res = Array.from(new TextEncoder().encode(s)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+            else if (mode === 'bin') res = Array.from(new TextEncoder().encode(s)).map(b => b.toString(2).padStart(8, '0')).join(' ');
+            else if (mode === 'rot13') res = s.replace(/[a-zA-Z]/g, c => String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26));
+            else if (mode === 'ascii') res = Array.from(s).map(c => c.charCodeAt(0)).join(' ');
+            document.getElementById('tenc-out').value = res;
+        }
+
+        function buildTextDecoder(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="tdec-in" class="brutal-textarea" rows="3" placeholder="Tempel kode Hex / Binary / ROT13 / ASCII..." style="margin-bottom: 10px;">53 50 49 44 45 52 20 48 55 42</textarea>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+                        <button class="brutal-btn btn-red" onclick="doTextDec('hex')">DECODE HEX</button>
+                        <button class="brutal-btn btn-blue" onclick="doTextDec('bin')">DECODE BIN</button>
+                        <button class="brutal-btn btn-yellow" onclick="doTextDec('rot13')">DECODE ROT13</button>
+                        <button class="brutal-btn btn-white" onclick="doTextDec('ascii')">DECODE ASCII</button>
+                    </div>
+                    <textarea id="tdec-out" class="brutal-textarea" rows="3" readonly style="margin-bottom: 10px;"></textarea>
+                    <button class="brutal-btn btn-black" style="width: 100%;" onclick="copyTextValue('tdec-out')">📋 SALIN HASIL</button>
+                </div>
+            `;
+            doTextDec('hex');
+        }
+        function doTextDec(mode) {
+            const s = document.getElementById('tdec-in').value.trim();
+            try {
+                let res = '';
+                if (mode === 'hex') res = new TextDecoder().decode(new Uint8Array(s.replace(/\s+/g, '').match(/.{1,2}/g).map(h => parseInt(h, 16))));
+                else if (mode === 'bin') res = new TextDecoder().decode(new Uint8Array(s.split(/\s+/).map(b => parseInt(b, 2))));
+                else if (mode === 'rot13') res = s.replace(/[a-zA-Z]/g, c => String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26));
+                else if (mode === 'ascii') res = s.split(/\s+/).map(n => String.fromCharCode(parseInt(n, 10))).join('');
+                document.getElementById('tdec-out').value = res;
+            } catch {
+                showToast('⚠️ Format kode tidak valid!');
+            }
+        }
+
+        function buildBase64Tool(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="b64-in" class="brutal-textarea" rows="3" style="margin-bottom: 10px;">WITH GREAT POWER COMES GREAT RESPONSIBILITY.</textarea>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                        <button class="brutal-btn btn-red" onclick="runB64(true)">ENCODE BASE64</button>
+                        <button class="brutal-btn btn-blue" onclick="runB64(false)">DECODE BASE64</button>
+                    </div>
+                    <textarea id="b64-out" class="brutal-textarea" rows="3" readonly style="margin-bottom: 10px;"></textarea>
+                    <button class="brutal-btn btn-yellow" style="width: 100%;" onclick="copyTextValue('b64-out')">📋 SALIN HASIL</button>
+                </div>
+            `;
+        }
+        function runB64(isEncode) {
+            const val = document.getElementById('b64-in').value;
+            try {
+                if (isEncode) {
+                    const bytes = new TextEncoder().encode(val);
+                    document.getElementById('b64-out').value = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+                } else {
+                    const bin = atob(val.trim());
+                    document.getElementById('b64-out').value = new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+                }
+            } catch {
+                showToast('⚠️ String Base64 tidak valid!');
+            }
+        }
+
+        function buildJsonFormatter(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="json-in" class="brutal-textarea" rows="5" style="margin-bottom: 10px;">{"hub":"SPIDER HUB","tools":50,"developer":"VANZZ NEW ERA"}</textarea>
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <button class="brutal-btn btn-red" style="flex: 1;" onclick="formatJsonRun(2)">FORMAT JSON</button>
+                        <button class="brutal-btn btn-blue" style="flex: 1;" onclick="formatJsonRun(0)">MINIFY</button>
+                    </div>
+                    <div id="json-msg" style="font-size: 12px; font-weight: 700; margin-bottom: 8px;"></div>
+                    <textarea id="json-out" class="brutal-textarea" rows="6" readonly style="margin-bottom: 10px;"></textarea>
+                    <button class="brutal-btn btn-yellow" style="width: 100%;" onclick="copyTextValue('json-out')">📋 SALIN JSON</button>
+                </div>
+            `;
+            formatJsonRun(2);
+        }
+        function formatJsonRun(space) {
+            try {
+                const obj = JSON.parse(document.getElementById('json-in').value);
+                document.getElementById('json-out').value = JSON.stringify(obj, null, space);
+                document.getElementById('json-msg').innerText = '✅ JSON VALID!';
+            } catch (e) {
+                document.getElementById('json-msg').innerText = '❌ ERROR: ' + e.message;
+            }
+        }
+
+        function buildHtmlSandbox(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 14px; margin-bottom: 12px;">
+                    <textarea id="html-sb-in" class="brutal-textarea" rows="6" style="margin-bottom: 10px;"><div style="border:4px solid #101010; padding:16px; background:#FFD52A; font-family:sans-serif;">
+  <h2 style="margin:0; color:#E62429;">SPIDER HTML SANDBOX</h2>
+  <p>Edit kode HTML di atas lalu klik RUN.</p>
+</div></textarea>
+                    <button class="brutal-btn btn-red" style="width: 100%;" onclick="document.getElementById('html-sb-frame').srcdoc = document.getElementById('html-sb-in').value">▶ RUN HTML SANDBOX</button>
+                </div>
+                <div class="brutal-box" style="padding: 0; height: 240px; background: #FFF;">
+                    <iframe id="html-sb-frame" sandbox="allow-scripts" style="width: 100%; height: 100%; border: none;"></iframe>
+                </div>
+            `;
+            document.getElementById('html-sb-frame').srcdoc = document.getElementById('html-sb-in').value;
+        }
+
+        function buildCssPlayground(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 14px; margin-bottom: 12px;">
+                    <textarea id="css-pg-in" class="brutal-textarea" rows="6" oninput="updateCssPg()">.box {
+  background: #E62429;
+  color: #FFF;
+  border: 4px solid #101010;
+  box-shadow: 6px 6px 0 #101010;
+  padding: 20px;
+  font-family: sans-serif;
+  font-weight: 800;
+}</textarea>
+                </div>
+                <div class="brutal-box" style="padding: 0; height: 200px; background: #FFF;">
+                    <iframe id="css-pg-frame" sandbox="" style="width: 100%; height: 100%; border: none;"></iframe>
+                </div>
+            `;
+            updateCssPg();
+        }
+        function updateCssPg() {
+            const css = document.getElementById('css-pg-in').value;
+            document.getElementById('css-pg-frame').srcdoc = `<style>${css}</style><body style="padding:16px;"><div class="box">SPIDER CSS TARGET</div></body>`;
+        }
+
+        function buildJsSandbox(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 14px; margin-bottom: 12px;">
+                    <textarea id="js-sb-in" class="brutal-textarea" rows="6" style="margin-bottom: 10px;">console.log("Spider-Sense aktif!");
+const hasil = 20 + 30;
+console.log("Total Tools:", hasil);</textarea>
+                    <button class="brutal-btn btn-yellow" style="width: 100%;" onclick="runJsSandboxCode()">⚡ JALANKAN JAVASCRIPT</button>
+                </div>
+                <pre id="js-sb-out" class="brutal-box mono-font" style="padding: 14px; background: #101010; color: #4ADE80; font-size: 12px; min-height: 120px; white-space: pre-wrap;">Siap menjalankan kode di sandbox...</pre>
+            `;
+        }
+        function runJsSandboxCode() {
+            const out = document.getElementById('js-sb-out');
+            out.innerText = '';
+            const code = document.getElementById('js-sb-in').value;
+            const old = document.getElementById('js-isolated-iframe');
+            if (old) old.remove();
+            const handler = (ev) => {
+                if (ev.data && ev.data.spiderJsOut) {
+                    out.innerText += ev.data.spiderJsOut + '\n';
+                }
+            };
+            window.onmessage = handler;
+            const ifr = document.createElement('iframe');
+            ifr.id = 'js-isolated-iframe';
+            ifr.sandbox = 'allow-scripts';
+            ifr.style.display = 'none';
+            ifr.srcdoc = `<script>
+                console.log = (...a) => parent.postMessage({ spiderJsOut: '> ' + a.join(' ') }, '*');
+                try { ${code} } catch(e) { parent.postMessage({ spiderJsOut: '[ERR] ' + e.message }, '*'); }
+            <\/script>`;
+            document.body.appendChild(ifr);
+        }
+
+        function buildGradientGen(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <div id="grad-prev" style="height: 130px; border: 4px solid #101010; margin-bottom: 12px;"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                        <input type="color" id="grad-c1" value="#E62429" style="width: 100%; height: 44px; border: 3px solid #101010;" oninput="updGrad()">
+                        <input type="color" id="grad-c2" value="#1464C5" style="width: 100%; height: 44px; border: 3px solid #101010;" oninput="updGrad()">
+                        <input type="number" id="grad-deg" value="135" class="brutal-input" oninput="updGrad()">
+                    </div>
+                    <input type="text" id="grad-css" class="brutal-input" readonly style="margin-bottom: 10px;">
+                    <button class="brutal-btn btn-yellow" style="width: 100%;" onclick="copyTextValue('grad-css')">📋 SALIN CSS GRADIENT</button>
+                </div>
+            `;
+            updGrad();
+        }
+        function updGrad() {
+            const c1 = document.getElementById('grad-c1').value;
+            const c2 = document.getElementById('grad-c2').value;
+            const deg = document.getElementById('grad-deg').value || 135;
+            const val = `linear-gradient(${deg}deg, ${c1}, ${c2})`;
+            document.getElementById('grad-prev').style.background = val;
+            document.getElementById('grad-css').value = `background: ${val};`;
+        }
+
+        function buildWordCounter(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="wc-in" class="brutal-textarea" rows="6" placeholder="Ketik atau tempel paragraf..." oninput="calcWords(this.value)" style="margin-bottom: 12px;"></textarea>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;">
+                        <div style="border: 3px solid #101010; padding: 10px; background: var(--yellow-accent); color: #101010;"><strong id="wc-w">0</strong><br><small>KATA</small></div>
+                        <div style="border: 3px solid #101010; padding: 10px; background: var(--spider-red); color: #FFF;"><strong id="wc-c">0</strong><br><small>KARAKTER</small></div>
+                        <div style="border: 3px solid #101010; padding: 10px; background: #FFF; color: #101010;"><strong id="wc-s">0</strong><br><small>KALIMAT</small></div>
+                    </div>
+                </div>
+            `;
+        }
+        function calcWords(t) {
+            document.getElementById('wc-w').innerText = t.trim() ? t.trim().split(/\s+/).length : 0;
+            document.getElementById('wc-c').innerText = t.length;
+            document.getElementById('wc-s').innerText = t.trim() ? t.split(/[.!?]+/).filter(Boolean).length : 0;
+        }
+
+        function buildCaseConverter(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="case-in" class="brutal-textarea" rows="4" style="margin-bottom: 10px;">Spider Hub Ultimate 50 Tools</textarea>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
+                        <button class="brutal-btn btn-red" onclick="runCase('up')">UPPERCASE</button>
+                        <button class="brutal-btn btn-blue" onclick="runCase('low')">lowercase</button>
+                        <button class="brutal-btn btn-yellow" onclick="runCase('title')">Title Case</button>
+                        <button class="brutal-btn btn-white" onclick="copyTextValue('case-in')">📋 SALIN</button>
+                    </div>
+                </div>
+            `;
+        }
+        function runCase(t) {
+            const el = document.getElementById('case-in');
+            if (t === 'up') el.value = el.value.toUpperCase();
+            if (t === 'low') el.value = el.value.toLowerCase();
+            if (t === 'title') el.value = el.value.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+        }
+
+        let cdTimer = null;
+        function buildCountdownTimer(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 18px; text-align: center;">
+                    <div style="display: flex; gap: 8px; justify-content: center; margin-bottom: 12px;">
+                        <input type="number" id="cd-min" class="brutal-input" value="1" min="0" style="width: 90px; text-align: center;">
+                        <input type="number" id="cd-sec" class="brutal-input" value="30" min="0" max="59" style="width: 90px; text-align: center;">
+                    </div>
+                    <div id="cd-disp" class="mono-font" style="font-size: 42px; font-weight: 700; background: #101010; color: var(--yellow-accent); padding: 14px; margin-bottom: 12px;">01:30</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <button class="brutal-btn btn-red" onclick="startCountdown()">▶ MULAI</button>
+                        <button class="brutal-btn btn-white" onclick="clearInterval(cdTimer)">⏹ STOP</button>
+                    </div>
+                </div>
+            `;
+        }
+        function startCountdown() {
+            clearInterval(cdTimer);
+            let rem = (parseInt(document.getElementById('cd-min').value) || 0) * 60 + (parseInt(document.getElementById('cd-sec').value) || 0);
+            if (rem <= 0) return;
+            cdTimer = setInterval(() => {
+                rem--;
+                const m = String(Math.floor(rem / 60)).padStart(2, '0');
+                const s = String(rem % 60).padStart(2, '0');
+                const d = document.getElementById('cd-disp');
+                if (d) d.innerText = `${m}:${s}`;
+                if (rem <= 0) {
+                    clearInterval(cdTimer);
+                    showToast('⏰ WAKTU HABIS!');
+                }
+            }, 1000);
+            activeIntervals.push(cdTimer);
+        }
+
+        let resImgObj = null;
+        function buildImageResizer(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="file" accept="image/*" class="brutal-input" onchange="loadResImg(this)" style="margin-bottom: 10px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                        <input type="number" id="res-w" class="brutal-input" placeholder="Lebar (px)">
+                        <input type="number" id="res-h" class="brutal-input" placeholder="Tinggi (px)">
+                    </div>
+                    <button class="brutal-btn btn-red" style="width: 100%;" onclick="execResImg()">📐 RESIZE & UNDUH PNG</button>
+                </div>
+            `;
+        }
+        function loadResImg(inp) {
+            const f = inp.files[0];
+            if (!f) return;
+            const img = new Image();
+            img.onload = () => {
+                resImgObj = img;
+                document.getElementById('res-w').value = img.width;
+                document.getElementById('res-h').value = img.height;
+            };
+            img.src = URL.createObjectURL(f);
+        }
+        function execResImg() {
+            if (!resImgObj) return showToast('⚠️ Pilih gambar dulu!');
+            const w = parseInt(document.getElementById('res-w').value) || resImgObj.width;
+            const h = parseInt(document.getElementById('res-h').value) || resImgObj.height;
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(resImgObj, 0, 0, w, h);
+            downloadDataUrl(c.toDataURL('image/png'), `SPIDER_RESIZE_${w}x${h}.png`);
+        }
+
+        let convImgObj = null;
+        function buildImageConverter(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="file" accept="image/*" class="brutal-input" onchange="loadConvImg(this)" style="margin-bottom: 10px;">
+                    <select id="conv-img-fmt" class="brutal-select" style="margin-bottom: 12px;">
+                        <option value="image/png">PNG (.png)</option>
+                        <option value="image/jpeg">JPEG (.jpg)</option>
+                        <option value="image/webp">WEBP (.webp)</option>
+                    </select>
+                    <button class="brutal-btn btn-blue" style="width: 100%;" onclick="execConvImg()">🔄 KONVERSI & UNDUH</button>
+                </div>
+            `;
+        }
+        function loadConvImg(inp) {
+            const f = inp.files[0];
+            if (!f) return;
+            const img = new Image();
+            img.onload = () => { convImgObj = img; showToast('🖼️ Gambar siap dikonversi!'); };
+            img.src = URL.createObjectURL(f);
+        }
+        function execConvImg() {
+            if (!convImgObj) return showToast('⚠️ Pilih gambar dulu!');
+            const mime = document.getElementById('conv-img-fmt').value;
+            const c = document.createElement('canvas');
+            c.width = convImgObj.width; c.height = convImgObj.height;
+            c.getContext('2d').drawImage(convImgObj, 0, 0);
+            downloadDataUrl(c.toDataURL(mime, 0.9), `SPIDER_CONVERTED.${mime.split('/')[1]}`);
+        }
+
+        function buildPdfMerger(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <p style="font-size: 12px; font-weight: 700; margin-bottom: 8px;">Pilih minimal 2 file PDF untuk digabungkan:</p>
+                    <input type="file" id="pdf-m-files" accept="application/pdf" multiple class="brutal-input" style="margin-bottom: 12px;">
+                    <button class="brutal-btn btn-red" style="width: 100%;" onclick="runPdfMerge()">📑 GABUNGKAN PDF</button>
+                </div>
+            `;
+        }
+        async function runPdfMerge() {
+            const files = document.getElementById('pdf-m-files').files;
+            if (!files || files.length < 2) return showToast('⚠️ Pilih minimal 2 file PDF!');
+            try {
+                const merged = await PDFLib.PDFDocument.create();
+                for (const f of files) {
+                    const doc = await PDFLib.PDFDocument.load(await f.arrayBuffer());
+                    const pages = await merged.copyPages(doc, doc.getPageIndices());
+                    pages.forEach(p => merged.addPage(p));
+                }
+                const blob = new Blob([await merged.save()], { type: 'application/pdf' });
+                downloadDataUrl(URL.createObjectURL(blob), 'SPIDER_MERGED.pdf');
+            } catch (e) {
+                showToast('❌ Gagal menggabungkan PDF');
+            }
+        }
+
+        function buildPdfSplitter(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="file" id="pdf-s-file" accept="application/pdf" class="brutal-input" style="margin-bottom: 10px;">
+                    <input type="text" id="pdf-s-range" class="brutal-input" value="1" placeholder="Halaman (contoh: 1, 2-3)" style="margin-bottom: 12px;">
+                    <button class="brutal-btn btn-yellow" style="width: 100%;" onclick="runPdfSplit()">✂️ EKSTRAK HALAMAN PDF</button>
+                </div>
+            `;
+        }
+        async function runPdfSplit() {
+            const file = document.getElementById('pdf-s-file').files[0];
+            if (!file) return showToast('⚠️ Pilih file PDF!');
+            try {
+                const src = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+                const total = src.getPageCount();
+                const idxs = [];
+                document.getElementById('pdf-s-range').value.split(',').forEach(part => {
+                    const p = part.trim();
+                    if (p.includes('-')) {
+                        const [a, b] = p.split('-').map(Number);
+                        for (let i = a; i <= b; i++) if (i >= 1 && i <= total) idxs.push(i - 1);
+                    } else {
+                        const n = Number(p);
+                        if (n >= 1 && n <= total) idxs.push(n - 1);
+                    }
+                });
+                if (!idxs.length) return showToast(`⚠️ Halaman valid: 1-${total}`);
+                const out = await PDFLib.PDFDocument.create();
+                (await out.copyPages(src, idxs)).forEach(pg => out.addPage(pg));
+                const blob = new Blob([await out.save()], { type: 'application/pdf' });
+                downloadDataUrl(URL.createObjectURL(blob), 'SPIDER_SPLIT.pdf');
+            } catch {
+                showToast('❌ Gagal memisahkan PDF');
+            }
+        }
+
+        function buildPdfToImage(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px; margin-bottom: 12px;">
+                    <input type="file" accept="application/pdf" class="brutal-input" onchange="renderPdfPages(this)">
+                </div>
+                <div id="pdf-img-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+            `;
+        }
+        async function renderPdfPages(inp) {
+            const file = inp.files[0];
+            if (!file) return;
+            const list = document.getElementById('pdf-img-list');
+            list.innerHTML = '<div class="brutal-box" style="padding:12px;">Memproses halaman PDF...</div>';
+            try {
+                const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+                list.innerHTML = '';
+                for (let i = 1; i <= Math.min(pdf.numPages, 8); i++) {
+                    const page = await pdf.getPage(i);
+                    const vp = page.getViewport({ scale: 1.4 });
+                    const c = document.createElement('canvas');
+                    c.width = vp.width; c.height = vp.height;
+                    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+                    const url = c.toDataURL('image/png');
+                    list.innerHTML += `<div class="brutal-box" style="padding:12px; text-align:center;">
+                        <img src="${url}" style="max-width:100%; border:3px solid #101010; margin-bottom:8px;">
+                        <button class="brutal-btn btn-red" onclick="downloadDataUrl('${url}', 'HALAMAN_${i}.png')">💾 UNDUH HALAMAN ${i}</button>
+                    </div>`;
+                }
+            } catch {
+                list.innerHTML = '<div class="brutal-box" style="padding:12px;">Gagal merender PDF.</div>';
+            }
+        }
+
+        function buildBarcodeGen(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px; text-align: center;">
+                    <input type="text" id="bc-in" class="brutal-input" value="SPIDER-2026" style="margin-bottom: 10px;">
+                    <button class="brutal-btn btn-red" style="width: 100%; margin-bottom: 14px;" onclick="makeBarcode()">GENERATE BARCODE</button>
+                    <div style="background: #FFF; padding: 12px; border: 3px solid #101010; margin-bottom: 12px;">
+                        <canvas id="bc-canvas"></canvas>
+                    </div>
+                    <button class="brutal-btn btn-yellow" onclick="downloadDataUrl(document.getElementById('bc-canvas').toDataURL(), 'SPIDER_BARCODE.png')">💾 UNDUH PNG</button>
+                </div>
+            `;
+            makeBarcode();
+        }
+        function makeBarcode() {
+            try {
+                JsBarcode('#bc-canvas', document.getElementById('bc-in').value || 'SPIDER', { lineColor: '#101010', width: 2, height: 70 });
+            } catch {
+                showToast('⚠️ Teks tidak valid untuk barcode!');
+            }
+        }
+
+        function buildUrlEncoder(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="url-ed-in" class="brutal-textarea" rows="3" style="margin-bottom: 10px;">https://spiderhub.id/?hero=Peter Parker&tools=50</textarea>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+                        <button class="brutal-btn btn-red" onclick="document.getElementById('url-ed-out').value = encodeURIComponent(document.getElementById('url-ed-in').value)">ENCODE URL</button>
+                        <button class="brutal-btn btn-blue" onclick="try{document.getElementById('url-ed-out').value = decodeURIComponent(document.getElementById('url-ed-in').value)}catch{showToast('⚠️ URL tidak valid')}">DECODE URL</button>
+                    </div>
+                    <textarea id="url-ed-out" class="brutal-textarea" rows="3" readonly style="margin-bottom: 10px;"></textarea>
+                    <button class="brutal-btn btn-yellow" style="width: 100%;" onclick="copyTextValue('url-ed-out')">📋 SALIN HASIL</button>
+                </div>
+            `;
+        }
+
+        function buildMarkdownEditor(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 14px; margin-bottom: 12px;">
+                    <textarea id="md-in" class="brutal-textarea" rows="5" oninput="document.getElementById('md-prev').innerHTML = marked.parse(this.value)"># SPIDER HUB\n**Developer:** VANZZ NEW ERA\n- 50 Tools Aktif\n- Gaya Komik Brutalist</textarea>
+                </div>
+                <div id="md-prev" class="brutal-box" style="padding: 16px; min-height: 150px;"></div>
+            `;
+            document.getElementById('md-prev').innerHTML = marked.parse(document.getElementById('md-in').value);
+        }
+
+        function buildTextToSpeech(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <textarea id="tts-in" class="brutal-textarea" rows="4" style="margin-bottom: 12px;">Dengan kekuatan besar datang tanggung jawab yang besar. Selamat datang di Spider Hub!</textarea>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <button class="brutal-btn btn-red" onclick="speakSpiderText()">🔊 BACA TEKS</button>
+                        <button class="brutal-btn btn-black" onclick="window.speechSynthesis.cancel()">⏹ BERHENTI</button>
+                    </div>
+                </div>
+            `;
+        }
+        function speakSpiderText() {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(document.getElementById('tts-in').value);
+            u.lang = 'id-ID';
+            window.speechSynthesis.speak(u);
+        }
+
+        function buildAiAvatarStudio(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="text" id="av-prompt" class="brutal-input" value="Superhero spider mask comic ink art, red and black, bold portrait" style="margin-bottom: 10px;">
+                    <button class="brutal-btn btn-red" style="width: 100%; margin-bottom: 14px;" onclick="genAiAvatar()">⚡ BUAT AI AVATAR</button>
+                    <div id="av-out" style="text-align: center; min-height: 220px; border: 3px dashed #101010; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                        <span style="font-size: 12px;">Klik tombol untuk menghasilkan avatar AI nyata.</span>
+                    </div>
+                </div>
+            `;
+        }
+        function genAiAvatar() {
+            const p = document.getElementById('av-prompt').value.trim();
+            if (!p) return;
+            const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=512&height=512&seed=${Date.now()}&nologo=true`;
+            const box = document.getElementById('av-out');
+            box.innerHTML = '<strong>🕷️ Sedang menggambar avatar AI...</strong>';
+            const img = new Image();
+            img.onload = () => {
+                box.innerHTML = `<img src="${url}" style="max-width: 240px; border: 4px solid #101010; margin-bottom: 10px;">
+                <a href="${url}" target="_blank" class="brutal-btn btn-yellow" style="text-decoration:none;">↗ BUKA GAMBAR HD</a>`;
+            };
+            img.onerror = () => { box.innerHTML = 'Layanan AI sedang sibuk. Coba lagi.'; };
+            img.src = url;
+        }
+
+        function build3dTextMaker(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 14px;">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <input type="text" id="t3d-txt" class="brutal-input" value="SPIDER HUB">
+                        <button class="brutal-btn btn-yellow" onclick="snap3dText()">📸 PNG</button>
+                    </div>
+                    <div id="t3d-box" style="width: 100%; height: 240px; border: 4px solid #101010; background: #101010;"></div>
+                </div>
+            `;
+            const box = document.getElementById('t3d-box');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color('#101010');
+            const cam = new THREE.PerspectiveCamera(45, box.clientWidth / 240, 0.1, 100);
+            cam.position.z = 4.5;
+            const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+            ren.setSize(box.clientWidth, 240);
+            box.appendChild(ren.domElement);
+            window._t3dCanvas = ren.domElement;
+
+            const tc = document.createElement('canvas');
+            tc.width = 512; tc.height = 128;
+            const ctx = tc.getContext('2d');
+            const tex = new THREE.CanvasTexture(tc);
+            const paint = () => {
+                ctx.fillStyle = '#E62429'; ctx.fillRect(0, 0, 512, 128);
+                ctx.strokeStyle = '#FFD52A'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 504, 120);
+                ctx.fillStyle = '#FFF'; ctx.font = 'bold 48px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText((document.getElementById('t3d-txt').value || 'SPIDER').toUpperCase(), 256, 64);
+                tex.needsUpdate = true;
+            };
+            paint();
+            document.getElementById('t3d-txt').oninput = paint;
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.1, 0.5), new THREE.MeshBasicMaterial({ map: tex }));
+            scene.add(mesh);
+            const loop = setInterval(() => {
+                mesh.rotation.y = Math.sin(Date.now() * 0.002) * 0.4;
+                ren.render(scene, cam);
+            }, 30);
+            activeIntervals.push(loop);
+        }
+        function snap3dText() {
+            if (window._t3dCanvas) downloadDataUrl(window._t3dCanvas.toDataURL('image/png'), 'SPIDER_3D.png');
+        }
+
+        function buildHackerTerminal(container) {
+            container.innerHTML = `
+                <div class="brutal-box mono-font" style="padding: 14px; background: #101010; color: #4ADE80; font-size: 12px;">
+                    <div id="term-out" style="height: 220px; overflow-y: auto; white-space: pre-wrap; margin-bottom: 10px;">SPIDER-OS KERNEL v50.0 READY.\nKetik "help" lalu tekan Enter.\n</div>
+                    <div style="display: flex; gap: 6px; align-items: center; border-top: 2px solid #4ADE80; padding-top: 8px;">
+                        <span style="color: #FFD52A;">spider@hub:~$</span>
+                        <input type="text" id="term-in" style="background: transparent; border: none; color: #FFF; outline: none; flex: 1; font-family: inherit;" onkeypress="if(event.key==='Enter') runTermCmd()">
+                    </div>
+                </div>
+            `;
+        }
+        function runTermCmd() {
+            const inp = document.getElementById('term-in');
+            const out = document.getElementById('term-out');
+            const cmd = inp.value.trim().toLowerCase();
+            inp.value = '';
+            out.innerText += `\n$ ${cmd}\n`;
+            if (cmd === 'help') out.innerText += 'Perintah: help | tools | dev | motto | clear';
+            else if (cmd === 'tools') out.innerText += '50 SPIDER TOOLS AKTIF & SIAP DIGUNAKAN.';
+            else if (cmd === 'dev') out.innerText += 'DEVELOPER: VANZZ NEW ERA';
+            else if (cmd === 'motto') out.innerText += 'WITH GREAT POWER COMES GREAT RESPONSIBILITY.';
+            else if (cmd === 'clear') out.innerText = '';
+            else out.innerText += `Perintah "${cmd}" tidak dikenal. Ketik "help".`;
+            out.scrollTop = out.scrollHeight;
+        }
+
+        function buildLogoMaker(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px; text-align: center;">
+                    <input type="text" id="lg-txt" class="brutal-input" value="SPIDER" oninput="drawBrutalLogo()" style="margin-bottom: 10px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                        <input type="color" id="lg-bg" value="#E62429" style="width: 100%; height: 42px; border: 3px solid #101010;" oninput="drawBrutalLogo()">
+                        <input type="color" id="lg-fg" value="#FFD52A" style="width: 100%; height: 42px; border: 3px solid #101010;" oninput="drawBrutalLogo()">
+                    </div>
+                    <canvas id="lg-canvas" width="240" height="240" style="border: 4px solid #101010; margin-bottom: 12px;"></canvas><br>
+                    <button class="brutal-btn btn-yellow" onclick="downloadDataUrl(document.getElementById('lg-canvas').toDataURL(), 'SPIDER_LOGO.png')">💾 UNDUH LOGO PNG</button>
+                </div>
+            `;
+            drawBrutalLogo();
+        }
+        function drawBrutalLogo() {
+            const c = document.getElementById('lg-canvas');
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = document.getElementById('lg-bg').value;
+            ctx.fillRect(0, 0, 240, 240);
+            ctx.strokeStyle = '#101010'; ctx.lineWidth = 12; ctx.strokeRect(18, 18, 204, 204);
+            ctx.fillStyle = document.getElementById('lg-fg').value;
+            ctx.font = '900 36px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText((document.getElementById('lg-txt').value || 'HUB').toUpperCase().slice(0, 8), 120, 120);
+        }
+
+        function buildWallpaperStudio(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="text" id="wp-prompt" class="brutal-input" value="Spider-Man swinging over comic book city skyline at night, red and blue" style="margin-bottom: 10px;">
+                    <button class="brutal-btn btn-blue" style="width: 100%; margin-bottom: 14px;" onclick="genAiWall()">🌄 BUAT WALLPAPER AI</button>
+                    <div id="wp-out" style="text-align: center; min-height: 200px; border: 3px dashed #101010; padding: 12px;">
+                        <span style="font-size: 12px;">Klik tombol untuk menghasilkan wallpaper AI.</span>
+                    </div>
+                </div>
+            `;
+        }
+        function genAiWall() {
+            const p = document.getElementById('wp-prompt').value.trim();
+            if (!p) return;
+            const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=720&height=1280&seed=${Date.now()}&nologo=true`;
+            const box = document.getElementById('wp-out');
+            box.innerHTML = '<strong>🕷️ Membuat wallpaper AI...</strong>';
+            const img = new Image();
+            img.onload = () => {
+                box.innerHTML = `<img src="${url}" style="max-height: 260px; border: 4px solid #101010; margin-bottom: 10px;"><br>
+                <a href="${url}" target="_blank" class="brutal-btn btn-yellow" style="text-decoration:none;">↗ UNDUH WALLPAPER HD</a>`;
+            };
+            img.onerror = () => { box.innerHTML = 'Gagal memuat wallpaper AI.'; };
+            img.src = url;
+        }
+
+        function buildIpInfoTool(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <button class="brutal-btn btn-red" style="width: 100%; margin-bottom: 12px;" onclick="fetchMyIpInfo()">📡 CEK IP & JARINGAN SAYA</button>
+                    <div id="ip-res-box" class="mono-font" style="font-size: 13px; font-weight: 700;">Klik tombol di atas untuk mendeteksi IP publik.</div>
+                </div>
+            `;
+        }
+        async function fetchMyIpInfo() {
+            const box = document.getElementById('ip-res-box');
+            box.innerText = 'Mendeteksi IP...';
+            try {
+                const r = await fetch('https://ipapi.co/json/');
+                const d = await r.json();
+                box.innerHTML = `IP: ${escapeHTML(d.ip)}<br>Kota: ${escapeHTML(d.city)}, ${escapeHTML(d.country_name)}<br>ISP: ${escapeHTML(d.org)}`;
+            } catch {
+                box.innerText = 'Tidak dapat terhubung ke layanan deteksi IP.';
+            }
+        }
+
+        function buildFileInspector(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px;">
+                    <input type="file" class="brutal-input" onchange="inspectLocalFile(this)" style="margin-bottom: 12px;">
+                    <div id="finsp-out" class="mono-font" style="font-size: 12px; word-break: break-all;">Pilih file untuk menghitung hash SHA-256.</div>
+                </div>
+            `;
+        }
+        async function inspectLocalFile(inp) {
+            const f = inp.files[0];
+            if (!f) return;
+            const buf = await f.arrayBuffer();
+            const hash = await crypto.subtle.digest('SHA-256', buf);
+            const hex = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+            document.getElementById('finsp-out').innerHTML = `<strong>Nama:</strong> ${escapeHTML(f.name)}<br><strong>Ukuran:</strong> ${f.size} bytes<br><strong>Tipe:</strong> ${escapeHTML(f.type || 'unknown')}<br><strong>SHA-256:</strong> ${hex}`;
+        }
+
+        let vRec = null, vChunks = [];
+        function buildVoiceRecorder(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px; text-align: center;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                        <button class="brutal-btn btn-red" onclick="startVoiceRec()">🎙️ REKAM</button>
+                        <button class="brutal-btn btn-black" onclick="stopVoiceRec()">⏹ STOP</button>
+                    </div>
+                    <div id="vrec-status" style="font-weight: 700; margin-bottom: 10px;">Mikrofon siap.</div>
+                    <div id="vrec-play"></div>
+                </div>
+            `;
+        }
+        async function startVoiceRec() {
+            try {
+                activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                vChunks = [];
+                vRec = new MediaRecorder(activeStream);
+                vRec.ondataavailable = e => vChunks.push(e.data);
+                vRec.onstop = () => {
+                    const url = URL.createObjectURL(new Blob(vChunks, { type: 'audio/webm' }));
+                    document.getElementById('vrec-play').innerHTML = `<audio controls src="${url}" style="width:100%; margin-bottom:8px;"></audio>
+                    <button class="brutal-btn btn-yellow" onclick="downloadDataUrl('${url}', 'SPIDER_VOICE.webm')">💾 UNDUH AUDIO</button>`;
+                    activeStream.getTracks().forEach(t => t.stop());
+                };
+                vRec.start();
+                document.getElementById('vrec-status').innerText = '🔴 SEDANG MEREKAM...';
+            } catch {
+                showToast('⚠️ Izin mikrofon ditolak!');
+            }
+        }
+        function stopVoiceRec() {
+            if (vRec && vRec.state !== 'inactive') {
+                vRec.stop();
+                document.getElementById('vrec-status').innerText = '✅ Rekaman selesai!';
+            }
+        }
+
+        // 50. Social Media Downloader (TikTok, IG, YT, FB, X - NexaDev AIO API)
+        function buildSocialMediaDownloader(container) {
+            if (!Array.isArray(appState.socialDownloads)) appState.socialDownloads = [];
+
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 14px; margin-bottom: 12px; background: var(--yellow-accent); color: var(--dark-black);">
+                    <div style="font-weight: 700; font-size: 12px; margin-bottom: 4px;">⚙️ API SOSIAL MEDIA (NEXADEV AIO):</div>
+                    <p style="font-size: 11px; margin-bottom: 8px;">Menggunakan endpoint <strong>api.nexadev.my.id/api/aio</strong> (atau endpoint backend kustom jika diisi di bawah).</p>
+                    <div style="display: flex; gap: 6px;">
+                        <input type="url" id="smd-api-url" class="brutal-input" value="${escapeHTML(appState.downloaderBackendUrl || '')}" placeholder="Opsional: https://api.nexadev.my.id/api/aio">
+                        <button class="brutal-btn btn-black" onclick="saveSocialBackendUrl()">SIMPAN</button>
+                    </div>
+                </div>
+
+                <div class="brutal-box" style="padding: 16px; margin-bottom: 12px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                        <select id="smd-platform" class="brutal-select" onchange="autoDetectSocialPlatform()">
+                            <option value="auto">Auto Deteksi Platform</option>
+                            <option value="tiktok">TikTok Video / MP3</option>
+                            <option value="instagram">Instagram Reels / Post</option>
+                            <option value="youtube">YouTube Video / Audio</option>
+                            <option value="facebook">Facebook Video</option>
+                            <option value="x">X (Twitter) Video</option>
+                        </select>
+                        <select id="smd-mode" class="brutal-select">
+                            <option value="auto">Mode: Video / Media</option>
+                            <option value="audio">Mode: Audio / MP3</option>
+                        </select>
+                    </div>
+
+                    <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+                        <input type="url" id="smd-link" class="brutal-input" placeholder="Tempel tautan TikTok / IG / YT / FB / X..." oninput="autoDetectSocialPlatform()">
+                        <button class="brutal-btn btn-yellow" onclick="pasteSocialLink()">📋 PASTE</button>
+                    </div>
+
+                    <button id="smd-analyze-btn" class="brutal-btn btn-red" style="width: 100%; margin-bottom: 12px;" onclick="analyzeSocialMedia()">🔍 ANALYZE MEDIA</button>
+                    <div id="smd-result" class="mono-font" style="font-size: 12px; font-weight: 700;">Status: Siap menganalisis tautan publik.</div>
+                </div>
+
+                <div class="brutal-box" style="padding: 14px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <h4 style="font-size: 18px;">🕒 RIWAYAT UNDUHAN</h4>
+                        <button class="brutal-btn btn-black" style="padding: 4px 8px; font-size: 10px;" onclick="clearSocialHistory()">HAPUS</button>
+                    </div>
+                    <div id="smd-history-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                </div>
+            `;
+
+            renderSocialHistory();
+        }
+
+        function saveSocialBackendUrl() {
+            const inp = document.getElementById('smd-api-url');
+            appState.downloaderBackendUrl = inp ? inp.value.trim() : '';
+            saveState();
+            showToast('✅ Konfigurasi API Sosial Media disimpan!');
+        }
+
+        async function pasteSocialLink() {
+            try {
+                const txt = await navigator.clipboard.readText();
+                if (txt) {
+                    document.getElementById('smd-link').value = txt.trim();
+                    autoDetectSocialPlatform();
+                }
+            } catch {
+                showToast('⚠️ Tempel tautan secara manual pada kolom input.');
+            }
+        }
+
+        function autoDetectSocialPlatform() {
+            const url = (document.getElementById('smd-link')?.value || '').toLowerCase();
+            const sel = document.getElementById('smd-platform');
+            if (!sel || sel.value !== 'auto' && !url) return;
+            if (!url) return;
+            if (url.includes('tiktok.com')) sel.value = 'tiktok';
+            else if (url.includes('instagram.com')) sel.value = 'instagram';
+            else if (url.includes('youtu.be') || url.includes('youtube.com')) sel.value = 'youtube';
+            else if (url.includes('facebook.com') || url.includes('fb.watch')) sel.value = 'facebook';
+            else if (url.includes('x.com') || url.includes('twitter.com')) sel.value = 'x';
+        }
+
+        function recordSocialDownload(item) {
+            appState.socialDownloads = [item, ...(appState.socialDownloads || []).filter(x => x.url !== item.url)].slice(0, 10);
+            saveState();
+            renderSocialHistory();
+        }
+
+        function clearSocialHistory() {
+            appState.socialDownloads = [];
+            saveState();
+            renderSocialHistory();
+            showToast('🧹 Riwayat unduhan dibersihkan!');
+        }
+
+        function renderSocialHistory() {
+            const box = document.getElementById('smd-history-list');
+            if (!box) return;
+            const list = appState.socialDownloads || [];
+            if (!list.length) {
+                box.innerHTML = '<div style="font-size: 12px; opacity: 0.75;">Belum ada riwayat unduhan.</div>';
+                return;
+            }
+            box.innerHTML = list.map(it => `
+                <div style="border: 2px solid #101010; padding: 8px; background: var(--web-white); color: #101010; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <div style="overflow: hidden;">
+                        <div style="font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHTML(it.title || it.platform.toUpperCase())}</div>
+                        <div class="mono-font" style="font-size: 10px; opacity: 0.8;">${escapeHTML(it.platform.toUpperCase())} • ${escapeHTML(it.time || '')}</div>
+                    </div>
+                    <a href="${escapeHTML(it.downloadUrl)}" target="_blank" rel="noopener noreferrer" class="brutal-btn btn-yellow" style="padding: 5px 10px; font-size: 11px; text-decoration: none; flex-shrink: 0;">⬇️ UNDUH</a>
+                </div>
+            `).join('');
+        }
+
+        function parseNexaDevAioResponse(data, fallbackUrl, platform, mode) {
+            const root = (data && typeof data === 'object' && (data.result || data.data)) ? (data.result || data.data) : (data || {});
+            let title = root.title || root.caption || root.desc || data.title || `${platform.toUpperCase()} Media`;
+            if (typeof title === 'object') title = `${platform.toUpperCase()} Media`;
+
+            let cover = root.cover || root.thumbnail || root.thumb || data.cover || data.thumbnail || '';
+            let previewVideo = '';
+            const links = [];
+            const seen = new Set();
+
+            function addLink(label, mediaUrl) {
+                if (typeof mediaUrl !== 'string') return;
+                const clean = mediaUrl.trim();
+                if (!/^https?:\/\//i.test(clean) || seen.has(clean)) return;
+                seen.add(clean);
+                links.push({ label: String(label || '⬇️ UNDUH MEDIA'), url: clean });
+            }
+
+            const arrayKeys = ['medias', 'media', 'formats', 'downloads', 'links', 'videos', 'url_list', 'items'];
+            for (const key of arrayKeys) {
+                const arr = root[key] || data[key];
+                if (Array.isArray(arr)) {
+                    arr.forEach((item, idx) => {
+                        if (typeof item === 'string') {
+                            addLink(`⬇️ MEDIA #${idx + 1}`, item);
+                        } else if (item && typeof item === 'object') {
+                            const mediaUrl = item.url || item.download_url || item.link || item.src || item.play;
+                            const qLabel = item.quality || item.label || item.resolution || item.type || item.ext || `MEDIA #${idx + 1}`;
+                            addLink(`⬇️ ${String(qLabel).toUpperCase()}`, mediaUrl);
+                            if (!previewVideo && /^https?:\/\//i.test(String(mediaUrl || '')) && !/mp3|audio/i.test(String(qLabel))) {
+                                previewVideo = String(mediaUrl);
+                            }
+                        }
+                    });
+                }
+            }
+
+            const directMap = [
+                ['🎬 UNDUH HD (NO WM)', root.hdplay || root.no_watermark_hd || root.hd || data.hdplay],
+                ['📱 UNDUH VIDEO', root.play || root.no_watermark || root.video || root.download || data.play || data.video],
+                ['💧 UNDUH WATERMARK', root.wmplay || root.watermark || data.wmplay],
+                ['🎵 UNDUH AUDIO / MP3', root.music || root.audio || data.music || data.audio]
+            ];
+
+            if (mode === 'audio') {
+                directMap.reverse();
+            }
+            directMap.forEach(([lbl, u]) => addLink(lbl, u));
+
+            if (!previewVideo) {
+                const audioLink = links.find(l => /AUDIO|MP3/i.test(l.label));
+                const videoLink = links.find(l => !/AUDIO|MP3/i.test(l.label));
+                previewVideo = (videoLink || audioLink || {}).url || '';
+            }
+
+            return {
+                title: String(title).slice(0, 120),
+                cover: typeof cover === 'string' ? cover : '',
+                previewVideo,
+                links
+            };
+        }
+
+        async function analyzeSocialMedia() {
+            const customApi = (appState.downloaderBackendUrl || '').trim();
+            const url = (document.getElementById('smd-link')?.value || '').trim();
+            const mode = document.getElementById('smd-mode')?.value || 'auto';
+            const btn = document.getElementById('smd-analyze-btn');
+            const resBox = document.getElementById('smd-result');
+
+            if (!url || !/^https?:\/\//i.test(url)) {
+                return showToast('⚠️ Masukkan tautan media (http/https) yang valid!');
+            }
+
+            autoDetectSocialPlatform();
+            const platform = document.getElementById('smd-platform')?.value || 'auto';
+
+            btn.disabled = true;
+            resBox.innerHTML = '⏳ Menganalisis tautan media via NexaDev AIO...';
+
+            try {
+                const baseEndpoint = (customApi || 'https://api.nexadev.my.id/api/aio').replace(/\/+$/, '');
+                const separator = baseEndpoint.includes('?') ? '&' : '?';
+                const apiUrl = `${baseEndpoint}${separator}url=${encodeURIComponent(url)}`;
+
+                const r = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json, text/plain, */*'
+                    }
+                });
+
+                const data = await r.json().catch(() => ({}));
+                console.log('NexaDev AIO Response:', data);
+
+                if (!r.ok) {
+                    throw new Error(data?.error || data?.message || `HTTP ${r.status}: Gagal menghubungi API NexaDev.`);
+                }
+                if (data && (data.status === false || data.success === false || data.code === -1)) {
+                    throw new Error(data?.message || data?.msg || 'API mengembalikan status gagal.');
+                }
+
+                const parsed = parseNexaDevAioResponse(data, url, platform, mode);
+                const title = parsed.title;
+                const cover = parsed.cover;
+                const previewVideo = parsed.previewVideo;
+                const links = parsed.links;
+
+                if (!links.length) {
+                    throw new Error('Tidak ditemukan tautan unduhan langsung pada respons API.');
+                }
+
+                const buttonsHtml = links.map(l =>
+                    `<a href="${escapeHTML(l.url)}" target="_blank" rel="noopener noreferrer" class="brutal-btn btn-yellow" style="text-decoration:none; font-size:11px; padding:7px 10px;">${escapeHTML(l.label)}</a>`
+                ).join('');
+
+                const thumbHtml = cover
+                    ? `<img src="${escapeHTML(cover)}" alt="Cover" style="width:100%; max-height:190px; object-fit:cover; border:3px solid #101010; margin-bottom:8px;">`
+                    : '';
+
+                const videoHtml = previewVideo
+                    ? `<video src="${escapeHTML(previewVideo)}" controls playsinline style="width:100%; max-height:210px; border:3px solid #101010; background:#000; margin-bottom:8px;"></video>`
+                    : '';
+
+                resBox.innerHTML = `
+                    <div style="border:3px solid #101010; padding:10px; background:var(--web-white); color:#101010;">
+                        ${thumbHtml}
+                        ${videoHtml}
+                        <div style="font-weight:700; margin-bottom:8px;">✅ ${escapeHTML(title)}</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">${buttonsHtml}</div>
+                    </div>
+                `;
+
+                recordSocialDownload({
+                    title,
+                    platform,
+                    url,
+                    downloadUrl: links[0].url,
+                    time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                });
+                showToast('✅ Media berhasil dianalisis!');
+            } catch (e) {
+                resBox.innerHTML = `<div style="border:3px solid #101010; padding:10px; background:var(--spider-red); color:#FFF;">❌ ${escapeHTML(e.message)}</div>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function buildFfSoloTool(container) {
+            container.innerHTML = `
+                <div class="brutal-box" style="padding: 16px; margin-bottom: 12px; background: var(--yellow-accent); color: var(--dark-black);">
+                    <h3 style="font-size: 24px; margin-bottom: 4px;">🔥 FF SOLO GENERATOR</h3>
+                    <p style="font-size: 12px; font-weight: 700;">Masukkan username Free Fire untuk generate gambar melalui API NexaDev (<code>/fakeff?usn=...</code>).</p>
+                </div>
+
+                <div class="brutal-box" style="padding: 16px; margin-bottom: 12px;">
+                    <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 6px;">USERNAME FF:</label>
+                    <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                        <input type="text" id="ff-usn-input" class="brutal-input" value="NexaDev" placeholder="Contoh: NexaDev" onkeypress="if(event.key==='Enter') generateFfSolo()">
+                        <button id="ff-gen-btn" class="brutal-btn btn-red" onclick="generateFfSolo()">⚡ BUAT</button>
+                    </div>
+                    <div id="ff-solo-result" style="text-align: center; min-height: 160px; border: 3px dashed #101010; padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                        <span style="font-size: 12px; font-weight: 700;">Klik tombol <strong>BUAT</strong> untuk memproses API FF Solo.</span>
+                    </div>
+                </div>
+
+                <div class="brutal-box" style="padding: 14px; background: var(--dark-black); color: #FFF;">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--yellow-accent); margin-bottom: 8px;">💻 SNIPPET KODE API (SESUAI USERNAME):</div>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+                        <button class="brutal-btn btn-yellow" style="font-size: 11px; padding: 5px 10px;" onclick="showFfSnippet('js')">JS (Node)</button>
+                        <button class="brutal-btn btn-blue" style="font-size: 11px; padding: 5px 10px;" onclick="showFfSnippet('php')">PHP cURL</button>
+                        <button class="brutal-btn btn-red" style="font-size: 11px; padding: 5px 10px;" onclick="showFfSnippet('curl')">cURL CLI</button>
+                        <button class="brutal-btn btn-white" style="font-size: 11px; padding: 5px 10px;" onclick="copyFfSnippet()">📋 SALIN</button>
+                    </div>
+                    <textarea id="ff-snippet-box" class="brutal-textarea" rows="8" readonly style="font-size: 11px; background: #18181B; color: #4ADE80; border-color: #FFF;"></textarea>
+                </div>
+            `;
+            showFfSnippet('js');
+        }
+
+        function getFfApiUrl() {
+            const usn = (document.getElementById('ff-usn-input')?.value || 'NexaDev').trim() || 'NexaDev';
+            return `https://api.nexadev.my.id/fakeff?usn=${encodeURIComponent(usn)}`;
+        }
+
+        function showFfSnippet(type) {
+            const url = getFfApiUrl();
+            const box = document.getElementById('ff-snippet-box');
+            if (!box) return;
+            if (type === 'js') {
+                box.value = `const fs = require('fs');
+
+async function downloadBinary() {
+  try {
+    console.log("Sedang memproses, harap tunggu...");
+    const response = await fetch("${url}");
+    const arrayBuffer = await response.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    fs.writeFileSync("hasil_output.bin", buffer);
+    console.log("Berhasil! File telah disimpan sebagai hasil_output.bin");
+  } catch (error) {
+    console.error("Gagal memproses:", error);
+  }
+}
+
+downloadBinary();`;
+            } else if (type === 'php') {
+                box.value = `<?php
+$url = "${url}";
+
+$ch = curl_init();
+curl_setopt($ch, CURLOPT_URL, $url);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0");
+
+$response = curl_exec($ch);
+$http_status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+if ($http_status == 200) {
+    file_put_contents("hasil_output.bin", $response);
+    echo "Sukses! File berhasil disimpan sebagai hasil_output.bin\\n";
+} else {
+    echo "Gagal mengambil data: " . $http_status . "\\n";
+}
+?>`;
+            } else {
+                box.value = `curl -L -X GET "${url}" \\
+  -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \\
+  -o hasil_output.bin`;
+            }
+        }
+
+        function copyFfSnippet() {
+            const el = document.getElementById('ff-snippet-box');
+            if (!el) return;
+            el.select();
+            document.execCommand('copy');
+            showToast('📋 Snippet kode berhasil disalin!');
+        }
+
+        async function generateFfSolo() {
+            const usn = (document.getElementById('ff-usn-input')?.value || '').trim();
+            if (!usn) return showToast('⚠️ Masukkan username FF terlebih dahulu!');
+            const url = getFfApiUrl();
+            const safeUsn = usn.replace(/[^a-zA-Z0-9_-]/g, '_') || 'player';
+            const btn = document.getElementById('ff-gen-btn');
+            const resBox = document.getElementById('ff-solo-result');
+            showFfSnippet('js');
+
+            btn.disabled = true;
+            resBox.innerHTML = '<strong>⏳ Sedang memproses dari API NexaDev...</strong>';
+
+            try {
+                const resp = await fetch(url);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const blob = await resp.blob();
+                const objUrl = URL.createObjectURL(blob);
+                const isImg = (blob.type || '').startsWith('image/');
+                const ext = isImg ? ((blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg')) : 'png';
+                const fileName = `FF_SOLO_${safeUsn}.${ext}`;
+
+                window._lastFfBlobUrl = objUrl;
+                window._lastFfFileName = fileName;
+                window._lastFfApiUrl = url;
+
+                resBox.innerHTML = `
+                    <img id="ff-solo-img" src="${objUrl}" alt="FF Solo ${escapeHTML(usn)}" style="max-width: 100%; border: 4px solid #101010; margin-bottom: 10px;">
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+                        <button type="button" class="brutal-btn btn-yellow" style="font-size:12px;" onclick="downloadFfSoloImage()">💾 UNDUH GAMBAR</button>
+                        <a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="brutal-btn btn-blue" style="text-decoration:none; font-size:12px;">↗ BUKA API</a>
+                    </div>
+                `;
+                showToast('✅ FF Solo berhasil dibuat & siap diunduh!');
+            } catch (err) {
+                const fileName = `FF_SOLO_${safeUsn}.png`;
+                window._lastFfBlobUrl = null;
+                window._lastFfFileName = fileName;
+                window._lastFfApiUrl = url;
+
+                resBox.innerHTML = `
+                    <img id="ff-solo-img" crossorigin="anonymous" src="${escapeHTML(url)}" alt="FF Solo ${escapeHTML(usn)}" style="max-width: 100%; border: 4px solid #101010; margin-bottom: 10px;" onerror="this.outerHTML='<div style=\\'color:#E62429;font-weight:700;margin-bottom:8px;\\'>Gagal memuat langsung dari browser (CORS/server offline).</div>'">
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+                        <button type="button" class="brutal-btn btn-yellow" style="font-size:12px;" onclick="downloadFfSoloImage()">💾 UNDUH GAMBAR</button>
+                        <a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="brutal-btn btn-blue" style="text-decoration:none; font-size:12px;">↗ BUKA API</a>
+                    </div>
+                `;
+                showToast('ℹ️ Menampilkan via tautan langsung API.');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function downloadFfSoloImage() {
+            const fileName = window._lastFfFileName || 'FF_SOLO.png';
+            const apiUrl = window._lastFfApiUrl || getFfApiUrl();
+
+            if (window._lastFfBlobUrl) {
+                const a = document.createElement('a');
+                a.href = window._lastFfBlobUrl;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                showToast('💾 Mengunduh ' + fileName);
+                return;
+            }
+
+            try {
+                const resp = await fetch(apiUrl);
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const blob = await resp.blob();
+                const objUrl = URL.createObjectURL(blob);
+                window._lastFfBlobUrl = objUrl;
+                const a = document.createElement('a');
+                a.href = objUrl;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                showToast('💾 Mengunduh ' + fileName);
+                return;
+            } catch (e) {}
+
+            try {
+                const img = document.getElementById('ff-solo-img');
+                if (img && img.naturalWidth > 0) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.naturalWidth;
+                    canvas.height = img.naturalHeight;
+                    canvas.getContext('2d').drawImage(img, 0, 0);
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = dataUrl;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    showToast('💾 Mengunduh ' + fileName);
+                    return;
+                }
+            } catch (e) {}
+
+            window.open(apiUrl, '_blank', 'noopener,noreferrer');
+            showToast('ℹ️ Tahan gambar lalu pilih "Simpan Gambar" di tab baru.');
+        }
+    </script>
+</body>
+    </html>
